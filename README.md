@@ -129,9 +129,9 @@ Bağlantı dizesi `DB_*` alanlarından kodla üretilir, bu yüzden şifrede `;`,
 
 Şema EF Core migration'larıyla yönetilir (`src/ECommerce.Infrastructure/Persistence/Migrations`). Tek şema kaynağı budur, elle SQL çalıştırmaya gerek yoktur.
 
-Tablolar: `users`, `categories`, `products`, `product_images`, `orders`, `order_items`, `reviews`, `coupons`, `banners`, `refresh_tokens`.
+Tablolar: `users`, `categories`, `products`, `product_images`, `orders`, `order_items`, `reviews`, `coupons`, `banners`, `refresh_tokens`. `users.is_active` kurye hesabını etkinleştirir; `orders` üzerinde kurye ataması ve sipariş anı teslimat bilgileri saklanır; `reviews.updated_at` yorum düzenleme zamanıdır. `orders` yeni kolonları: `courier_id`, `delivery_note`, `shipped_at`, `delivered_at`, `shipping_name`, `shipping_phone` (eski siparişler için teslimat adı/telefonu nullable). `users` yeni kolonu: `is_active` (varsayılan `true`).
 
-Varlık sınıflarını değiştirirseniz yeni migration ekleyin (`.env` dolu olmalı, bir sonraki açılışta otomatik uygulanır):
+`AddCouriersAndReviewEdit` migration dosyası projeye eklenmiştir. Uygulama bir sonraki açılışta `DbInitializer` üzerinden otomatik uygular; bu migration için komutu yeniden çalıştırmayın. Sonraki şema değişikliklerinde yeni migration üretmek için (`.env` dolu olmalı):
 
 ```bash
 dotnet tool install --global dotnet-ef      # bir kez
@@ -188,7 +188,8 @@ Tüm yollar `/api` ile başlar. "Giriş" = geçerli access token, "Admin" = `adm
 | Yöntem | Yol | Yetki | Açıklama |
 |---|---|---|---|
 | POST | `/auth/register` | Herkes | Kayıt, token döner |
-| POST | `/auth/login` | Herkes | Giriş, token döner |
+| POST | `/auth/login` | Herkes | Müşteri / admin girişi, token döner (kurye reddedilir) |
+| POST | `/auth/courier-login` | Herkes | Aktif kurye girişi |
 | POST | `/auth/refresh` | Herkes | Refresh token ile yeni token çifti |
 | POST | `/auth/logout` | Herkes | Refresh token'ı siler |
 
@@ -215,10 +216,18 @@ Tüm yollar `/api` ile başlar. "Giriş" = geçerli access token, "Admin" = `adm
 | POST | `/orders/{id}/cancel` | Giriş | Siparişi iptal eder |
 | POST | `/orders/{id}/return-request` | Giriş | İade talebi açar |
 | GET | `/orders/admin/all` | Admin | Tüm siparişler (`?status=` filtresi) |
-| PATCH | `/orders/admin/{id}/status` | Admin | Durum değiştirir |
+| PATCH | `/orders/admin/{id}/status` | Admin | Hazırlanıyor / teslim edildi / iptal durumunu değiştirir |
+| PATCH | `/orders/admin/{id}/ship` | Admin | Kurye, kargo firması, takip numarası ve teslimat notu kaydeder |
+| DELETE | `/orders/admin/{id}` | Admin | Yalnızca iptal edilmiş siparişi ve bağlı sipariş kalemlerini kalıcı siler |
 | GET / PUT | `/profile` | Giriş | Profil görüntüle / güncelle |
 | POST | `/profile/change-password` | Giriş | Şifre değiştir |
-| POST | `/reviews/products/{productId}` | Giriş | Yorum ve puan ekle |
+| POST | `/reviews/products/{productId}` | Müşteri / admin | Teslim edilmiş sipariş için yorum ekle |
+| PUT | `/reviews/{id}` | Yorum sahibi | Yorum ve puanı düzenle |
+| DELETE | `/reviews/{id}` | Yorum sahibi / Admin | Yorumu sil (admin moderasyonu dahil) |
+| GET | `/couriers/admin/all` | Admin | Kurye listesi |
+| POST / PUT / DELETE | `/couriers`, `/couriers/{id}` | Admin | Kurye oluştur / güncelle / sil |
+| GET | `/courier/orders` | Aktif kurye | Yalnızca kendisine atanmış kargodaki siparişler (sınırlı DTO) |
+| PATCH | `/courier/orders/{id}/deliver` | Aktif kurye | Kendisine atanmış siparişi teslim edildi yap |
 | GET | `/admin/stats` | Admin | Yönetici özeti |
 
 Tam istek/yanıt şemaları için çalışan uygulamada `/swagger` adresine bakın.
