@@ -29,8 +29,13 @@ public record UpdateProductDto(string Name, string Description, decimal Price, i
 public record QuickUpdateProductDto(decimal Price, int Stock);
 
 public record ReviewDto(Guid Id, Guid ProductId, Guid UserId, string UserName, int Rating,
-    string Comment, DateTime CreatedAt);
+    string Comment, DateTime CreatedAt, DateTime? UpdatedAt = null);
 public record CreateReviewDto(int Rating, string Comment);
+public record UpdateReviewDto(int Rating, string Comment);
+public record CourierDto(Guid Id, string FullName, string Email, bool IsActive);
+public record SaveCourierDto(string FullName, string Email, string? Password, bool IsActive);
+public record ShipOrderDto(Guid? CourierId, string? TrackingCompany, string? TrackingNumber, string? DeliveryNote);
+public record CourierOrderDto(Guid Id, string OrderNumber, string RecipientName, string Phone, string ShippingAddress, string? DeliveryNote, string? TrackingCompany, string? TrackingNumber);
 
 public record BannerDto(Guid Id, string Title, string? Subtitle, string ImageUrl,
     string? LinkUrl, bool IsActive, int SortOrder);
@@ -51,8 +56,12 @@ public record OrderItemDto(Guid Id, Guid ProductId, string ProductName, string? 
     decimal UnitPrice, int Quantity, decimal LineTotal);
 public record OrderDto(Guid Id, string Status, decimal SubTotal, decimal Discount, decimal Total,
     string? CouponCode, string ShippingAddress, string? TrackingCompany, string? TrackingNumber,
-    DateTime CreatedAt, List<OrderItemDto> Items, string CustomerEmail, string CustomerName, string? PaymentProvider = null, string? PaymentReference = null);
-public record CreateOrderDto(List<OrderItemRequestDto> Items, string? CouponCode, string? ShippingAddress);
+    DateTime CreatedAt, List<OrderItemDto> Items, string CustomerEmail, string CustomerName, string? PaymentProvider = null, string? PaymentReference = null, string? ShippingName = null, string? ShippingPhone = null);
+public record AdminOrderDto(Guid Id, string Status, decimal SubTotal, decimal Discount, decimal Total, string? CouponCode,
+    string ShippingAddress, string? ShippingName, string? ShippingPhone, string? TrackingCompany, string? TrackingNumber,
+    string? CourierName, string? DeliveryNote, DateTime? ShippedAt, DateTime? DeliveredAt, DateTime CreatedAt,
+    List<OrderItemDto> Items, string CustomerEmail, string CustomerName, string? PaymentProvider, string? PaymentReference);
+public record CreateOrderDto(List<OrderItemRequestDto> Items, string? CouponCode, string? ShippingAddress, string? ShippingName = null, string? ShippingPhone = null);
 public record OrderItemRequestDto(Guid ProductId, int Quantity);
 public record UpdateOrderStatusDto(string Status, string? TrackingCompany, string? TrackingNumber);
 
