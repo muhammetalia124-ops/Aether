@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<ICouponService, CouponService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IAdminService, AdminService>();
+        services.AddScoped<ICourierService, CourierService>();
 
         return services;
     }
