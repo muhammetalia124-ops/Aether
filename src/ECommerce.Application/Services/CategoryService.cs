@@ -15,7 +15,7 @@ public class CategoryService : ICategoryService
     {
         var categories = await _uow.Categories.GetAllWithCountsAsync();
         return categories
-            .Select(c => new CategoryDto(c.Id, c.Name, c.Products.Count(p => p.IsActive), c.ImageUrl))
+            .Select(c => new CategoryDto(c.Id, c.Name, c.Name.Equals("Arşiv", StringComparison.OrdinalIgnoreCase) ? c.Products.Count : c.Products.Count(p => p.IsActive), c.ImageUrl))
             .ToList();
     }
 
@@ -32,23 +32,33 @@ public class CategoryService : ICategoryService
     public async Task DeleteAsync(Guid id)
     {
         var category = await _uow.Categories.GetByIdWithProductsAsync(id)
-            ?? throw new NotFoundException("Kategori bulunamadi.");
-        // Aktif ürün varken kategori silinemez; önce ürünleri başka kategoriye taşımak gerekir.
+            ?? throw new NotFoundException("Kategori bulunamadı.");
+
+        // Arşiv sistem kategorisidir. İçindeki sipariş geçmişine bağlı pasif ürünler
+        // korunur; kategori silinip her seferinde yeniden oluşturulmaz.
+        if (category.Name.Equals("Arşiv", StringComparison.OrdinalIgnoreCase))
+            throw new ValidationException("Arşiv kategorisi sistem tarafından kullanılır ve silinemez.");
+
         if (category.Products.Any(p => p.IsActive))
             throw new ValidationException("Bu kategoride satışta olan ürünler var. Önce ürünleri başka kategoriye taşıyın veya satıştan kaldırın.");
 
-        // Sipariş geçmişinde kullanılan ürünler fiziksel olarak silinmez. Pasif ürünleri
-        // otomatik olarak Arşiv kategorisine taşıyarak sipariş kayıtlarını koru.
         if (category.Products.Count > 0)
         {
-            var archive = await _uow.Categories.GetAllWithCountsAsync();
-            var archiveCategory = archive.FirstOrDefault(c => c.Id != category.Id && c.Name == "Arşiv");
-            if (archiveCategory == null)
+            var allCategories = await _uow.Categories.GetAllWithCountsAsync();
+            var archive = allCategories.FirstOrDefault(c => c.Name.Equals("Arşiv", StringComparison.OrdinalIgnoreCase));
+            Category archiveCategory;
+            if (archive == null)
             {
                 archiveCategory = new Category { Name = "Arşiv" };
                 await _uow.Categories.AddAsync(archiveCategory);
                 await _uow.SaveChangesAsync();
             }
+            else
+            {
+                archiveCategory = await _uow.Categories.GetByIdWithProductsAsync(archive.Id)
+                    ?? throw new InvalidOperationException("Arşiv kategorisi bulunamadı.");
+            }
+
             foreach (var product in category.Products)
                 product.CategoryId = archiveCategory.Id;
         }
