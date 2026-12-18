@@ -207,7 +207,7 @@ function renderAuthArea() {
   document.getElementById('btn-admin').classList.toggle('hidden', !(user && API.isAdmin()));
   const courierMode = user?.role === 'courier';
   const courierButton = document.getElementById('btn-courier');
-  if (courierButton) { courierButton.classList.remove('hidden'); courierButton.textContent = courierMode ? 'Teslimatlarım' : 'Kurye Girişi'; }
+  if (courierButton) { courierButton.classList.toggle('hidden', !courierMode); courierButton.textContent = 'Teslimatlarım'; }
   if (courierMode) document.getElementById('mobile-menu')?.classList.add('hidden');
   const ordersButton = document.getElementById('btn-orders'); if (ordersButton) ordersButton.style.display = courierMode ? 'none' : '';
   const cartButton = document.querySelector('button[onclick="openCart()"]'); if (cartButton) cartButton.style.display = courierMode ? 'none' : '';
@@ -1066,24 +1066,27 @@ async function loadAdminTab() {
 async function adminProducts(el) {
   const [result, cats] = await Promise.all([API.get('/products?featured=true&page=1&pageSize=100'), API.get('/categories')]);
   window.__adminCats = cats;
+  const showArchived = window.__showArchivedProducts === true;
+  const visibleProducts = result.items.filter(p => showArchived ? !p.isActive : p.isActive);
   el.innerHTML = `
-    <div class="flex justify-end mb-4">
+    <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+      <button onclick="window.__showArchivedProducts = ${!showArchived}; loadAdminTab()" class="h-10 px-4 rounded-xl border border-slate-300 bg-white text-sm font-semibold">${showArchived ? 'Satıştaki ürünleri göster' : 'Arşivlenen ürünleri göster'} (${result.items.filter(p => showArchived ? p.isActive : !p.isActive).length})</button>
       <button onclick="openProductForm()" class="h-10 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition">+ Yeni Ürün</button>
     </div>
-    <div class="text-xs text-slate-500 mb-2">Satıştan kaldırılan ancak sipariş geçmişinde bulunan ürünler PASİF olarak listelenir; sipariş geçmişi korunur.</div>
+    <div class="text-xs text-slate-500 mb-2">${showArchived ? 'Arşivlenen ürünler sipariş geçmişi nedeniyle veritabanında korunur; bu listeden satışa geri alınabilir.' : 'Satışta olan ürünler listeleniyor. Sipariş geçmişi bulunan ürünler arşiv görünümünde tutulur.'}</div>
     <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
       <table class="w-full text-sm">
         <thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
           <th class="px-4 py-3">Ürün</th><th class="px-4 py-3">Kategori</th>
           <th class="px-4 py-3">Fiyat (TL)</th><th class="px-4 py-3">Stok</th><th class="px-4 py-3">Vitrin</th><th class="px-4 py-3"></th>
         </tr></thead>
-        <tbody>${result.items.map(p => `
+        <tbody>${visibleProducts.map(p => `
           <tr class="border-b border-slate-100 hover:bg-slate-50">
             <td class="px-4 py-3">
               <div class="flex items-center gap-3">
                 <img src="${esc(coverUrl(p))}" class="w-10 h-10 rounded-lg object-cover bg-slate-100" />
                 <span class="font-semibold text-slate-800">${esc(p.name)}</span>
-                ${p.isActive ? '' : '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold">PASİF</span>'}
+                ${p.isActive ? '' : '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold">ARŞİVDE</span>'}
               </div>
             </td>
             <td class="px-4 py-3 text-slate-600">${esc(p.categoryName)}</td>
@@ -1245,7 +1248,7 @@ async function deleteProduct(id) {
   if (!confirm('Bu ürünü silmek istediğinize emin misiniz?')) return;
   try {
     await API.del(`/products/${id}`);
-    toast('Ürün satıştan kaldırıldı. Geçmiş sipariş kayıtları korundu.');
+    toast('Ürün sipariş geçmişi nedeniyle arşive alındı; eski sipariş kayıtları korundu.');
     loadAdminTab();
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -1574,11 +1577,11 @@ async function adminCategories(el) {
   el.innerHTML = `
     <div class="grid md:grid-cols-2 gap-6">
       <div class="bg-white rounded-2xl border border-slate-200 p-5">
-        <h3 class="font-bold text-slate-900 mb-1">Kategoriler</h3><p class="text-xs text-slate-500 mb-4">Ürün sayısı satışta olan ürünleri gösterir. Sipariş geçmişindeki pasif ürünler silinmez, Arşiv kategorisine taşınır.</p>
+        <h3 class="font-bold text-slate-900 mb-1">Kategoriler</h3><p class="text-xs text-slate-500 mb-4">Arşiv kategorisi, eski siparişlerde kullanılan pasif ürünleri korur. Bu sistem kategorisi silinemez.</p>
         <div class="space-y-2">
           ${cats.map(c => `<div class="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3">
             <div class="flex items-center gap-3 min-w-0">${c.imageUrl ? `<img src="${esc(c.imageUrl)}" class="w-10 h-10 rounded-lg object-cover" />` : ''}<span class="font-semibold text-slate-800">${esc(c.name)} <span class="text-xs text-slate-400 font-normal">(${c.productCount} ürün)</span></span></div>
-            <button onclick="deleteCategory('${c.id}')" class="text-red-500 hover:text-red-700 text-sm font-semibold">Sil</button>
+            ${c.name.toLocaleLowerCase('tr-TR') === 'arşiv' ? '<span class="text-xs text-slate-400">Sistem</span>' : `<button onclick="deleteCategory('${c.id}')" class="text-red-500 hover:text-red-700 text-sm font-semibold">Sil</button>`}
           </div>`).join('') || '<p class="text-sm text-slate-500">Kategori yok.</p>'}
         </div>
       </div>
