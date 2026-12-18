@@ -205,9 +205,20 @@ function renderAuthArea() {
   const area = document.getElementById('auth-area');
   const user = API.getUser();
   document.getElementById('btn-admin').classList.toggle('hidden', !(user && API.isAdmin()));
+  const courierMode = user?.role === 'courier';
+  const courierButton = document.getElementById('btn-courier');
+  if (courierButton) { courierButton.classList.remove('hidden'); courierButton.textContent = courierMode ? 'Teslimatlarım' : 'Kurye Girişi'; }
+  if (courierMode) document.getElementById('mobile-menu')?.classList.add('hidden');
+  const ordersButton = document.getElementById('btn-orders'); if (ordersButton) ordersButton.style.display = courierMode ? 'none' : '';
+  const cartButton = document.querySelector('button[onclick="openCart()"]'); if (cartButton) cartButton.style.display = courierMode ? 'none' : '';
+  const homeButton = document.querySelector('header button[onclick="resetToShowcase()"]'); if (homeButton) homeButton.style.display = courierMode ? 'none' : '';
+  const desktopSearch = document.getElementById('desktop-search-wrap'); if (desktopSearch) desktopSearch.style.display = courierMode ? 'none' : '';
+  const mobileSearch = document.getElementById('mobile-search-wrap'); if (mobileSearch) mobileSearch.style.display = courierMode ? 'none' : '';
   const mobileAdmin = document.getElementById('mobile-admin-link'); if (mobileAdmin) mobileAdmin.classList.toggle('hidden', !(user && API.isAdmin()));
   const mobileAuth = document.getElementById('mobile-auth-link'); if (mobileAuth) { mobileAuth.textContent = user ? 'Çıkış Yap' : 'Giriş Yap'; mobileAuth.onclick = () => { document.getElementById('mobile-menu').classList.add('hidden'); user ? logout() : openAuth('login'); }; }
-  if (user) {
+  if (user && user.role === 'courier') {
+    area.innerHTML = `<button onclick="navigate('courier')" class="px-3 py-2 text-sm font-semibold text-emerald-700">Teslimatlarım</button>`;
+  } else if (user) {
     area.innerHTML = `
       <div class="relative">
         <button onclick="toggleProfileMenu()" id="profile-btn" class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-100 transition">
@@ -369,6 +380,7 @@ function navigate(view, params = {}, productId = null) {
 
 async function render() {
   const app = document.getElementById('app');
+  if (API.getUser()?.role === 'courier' && currentView !== 'courier') currentView = 'courier';
   try {
     if (currentView === 'home') await renderHome(app);
     else if (currentView === 'product') await renderProductDetail(app);
@@ -376,6 +388,7 @@ async function render() {
     else if (currentView === 'orders') await renderOrders(app);
     else if (currentView === 'profile') await renderProfile(app);
     else if (currentView === 'admin') await renderAdmin(app);
+    else if (currentView === 'courier') await renderCourier(app);
   } catch (err) {
     app.innerHTML = `<div class="text-center py-24 fade-in">
       <p class="text-5xl mb-4">😕</p>
@@ -654,7 +667,7 @@ async function renderProductDetail(app) {
         <div id="review-list" class="space-y-4">
           ${(p.reviews || []).length === 0 ? '<p class="text-sm text-slate-500">Henüz yorum yok. Bu ürünü satın alıp teslim aldıysanız ilk yorumu yazabilirsiniz.</p>'
             : (p.reviews || []).map(r => `
-              <div class="border border-slate-100 rounded-xl p-4">
+              <div class="border border-slate-100 rounded-xl p-4" id="review-${r.id}">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
                     <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-700 grid place-items-center text-sm font-bold">${esc(r.userName.charAt(0).toUpperCase())}</div>
@@ -663,7 +676,8 @@ async function renderProductDetail(app) {
                   </div>
                   <div class="flex">${ratingStars(r.rating)}</div>
                 </div>
-                <p class="mt-2 text-sm text-slate-600 leading-relaxed">${esc(r.comment)}</p>
+                <p class="mt-2 text-sm text-slate-600 leading-relaxed">${esc(r.comment)} ${r.updatedAt ? '<span class="text-xs text-slate-400">(düzenlendi)</span>' : ''}</p>
+                ${API.getUser()?.id === r.userId ? `<div class="flex gap-3 mt-3"><button onclick="editReview('${r.id}')" class="text-xs text-brand-700">Düzenle</button><button onclick="deleteReview('${r.id}')" class="text-xs text-red-600">Sil</button></div>` : ''}
               </div>`).join('')}
         </div>
       </section>
@@ -691,6 +705,10 @@ function renderReviewFormArea() {
     area.innerHTML = `<div class="mb-5 p-4 rounded-xl bg-brand-50 text-sm text-brand-800">
       Yorum yapabilmek için bu ürünü satın alıp teslim almanız gerekir.
       <button onclick="openAuth('login')" class="font-bold underline ml-1">Giriş yapın</button>.</div>`;
+    return;
+  }
+  if ((detailProduct?.reviews || []).some(r => r.userId === user.id)) {
+    area.innerHTML = `<p class="mb-5 text-sm text-slate-500">Bu ürün için zaten yorum yaptınız. Yorumunuzu yukarıdan düzenleyebilir veya silebilirsiniz.</p>`;
     return;
   }
   area.innerHTML = `
@@ -721,6 +739,14 @@ function renderReviewFormArea() {
   };
 }
 
+async function editReview(id) {
+  const r=detailProduct?.reviews?.find(x=>x.id===id); if(!r)return;
+  const row=document.getElementById(`review-${id}`);
+  row.innerHTML=`<form id="review-edit-${id}" class="space-y-2"><div class="flex gap-2" id="edit-stars-${id}">${[1,2,3,4,5].map(n=>`<button type="button" data-rating="${n}" class="text-2xl ${n<=r.rating?'text-amber-400':'text-slate-300'}" onclick="this.parentElement.dataset.rating='${n}';this.parentElement.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('text-amber-400',i<${n}))">★</button>`).join('')}</div><textarea id="edit-comment-${id}" required class="w-full border rounded-xl p-3">${esc(r.comment)}</textarea><button class="px-4 py-2 bg-brand-600 text-white rounded-lg">Kaydet</button><button type="button" onclick="renderProductDetail(document.getElementById('app'))" class="px-4 py-2 bg-slate-100 rounded-lg">Vazgeç</button></form>`;
+  document.getElementById(`review-edit-${id}`).onsubmit=async e=>{e.preventDefault();const rating=Number(document.getElementById(`edit-stars-${id}`).dataset.rating||r.rating);try{await API.put(`/reviews/${id}`,{rating,comment:document.getElementById(`edit-comment-${id}`).value});toast('Yorum güncellendi.');await renderProductDetail(document.getElementById('app'));}catch(err){toast(err.message,'error');}};
+}
+async function deleteReview(id){if(!confirm('Bu yorumu silmek istediğinize emin misiniz?'))return;try{await API.del(`/reviews/${id}`);toast('Yorum silindi.');await renderProductDetail(document.getElementById('app'));}catch(err){toast(err.message,'error');}}
+
 function buyNow() {
   addToCart(detailProduct, 1);
   requireAuth(goCheckout);
@@ -736,7 +762,10 @@ async function renderCheckout(app) {
     <div class="fade-in max-w-2xl mx-auto">
       <h1 class="text-2xl font-extrabold text-slate-900 mb-6">Ödeme</h1>
       <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-4">
-        <h2 class="font-bold text-slate-900 mb-3">Teslimat Adresi</h2>
+        <h2 class="font-bold text-slate-900 mb-3">Teslimat Bilgileri</h2>
+        <label class="block text-sm mb-1">Alıcı adı soyadı</label><input id="ship-name" value="${esc(user?.fullName || '')}" placeholder="Ad soyad" class="w-full mb-3 px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        <label class="block text-sm mb-1">Telefon</label><input id="ship-phone" value="${esc(user?.phone || '')}" placeholder="05XXXXXXXXX" class="w-full mb-3 px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+        <label class="block text-sm mb-1">Teslimat adresi</label>
         <textarea id="ship-address" rows="3" placeholder="Teslimat adresi..."
           class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-500">${esc(user?.address || '')}</textarea>
         <p class="text-xs text-slate-500 mt-1.5">Adres profilinizden otomatik dolduruldu; dilerseniz bu sipariş için değiştirebilirsiniz.</p>
@@ -757,7 +786,9 @@ async function renderCheckout(app) {
 
 async function placeOrder() {
   const address = document.getElementById('ship-address').value.trim();
-  if (!address) { toast('Lütfen teslimat adresi girin.', 'error'); return; }
+  const shippingName = document.getElementById('ship-name').value.trim();
+  const shippingPhone = document.getElementById('ship-phone').value.trim();
+  if (!address || !shippingName || !shippingPhone) { toast('Alıcı adı, telefon ve teslimat adresi zorunludur.', 'error'); return; }
   const btn = document.getElementById('place-order-btn');
   btn.disabled = true;
   btn.textContent = 'Sipariş oluşturuluyor...';
@@ -765,7 +796,7 @@ async function placeOrder() {
     const order = await API.post('/orders/checkout', {
       items: cart.map(i => ({ productId: i.productId, quantity: i.quantity })),
       couponCode: appliedCoupon?.valid ? appliedCoupon.code : null,
-      shippingAddress: address
+      shippingAddress: address, shippingName, shippingPhone
     });
     cart = [];
     appliedCoupon = null;
@@ -818,6 +849,7 @@ function orderCard(o) {
           <span class="text-sm font-semibold">${money(i.lineTotal)}</span>
         </div>`).join('')}
       </div>
+      <div class="mt-3 text-xs text-slate-500"><b>Teslimat:</b> ${esc(o.shippingName || o.customerName)} · ${esc(o.shippingPhone || 'Telefon girilmemiş')}<br><b>Adres:</b> ${esc(o.shippingAddress)}</div>
       ${o.trackingNumber && o.status === 'shipped' ? `
         <div class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm">
           <span class="font-semibold text-amber-800">Kargo: ${esc(o.trackingCompany)}</span> — Takip No: <span class="font-mono font-bold">${esc(o.trackingNumber)}</span>
@@ -846,6 +878,8 @@ async function viewOrder(id) {
           </div>
           <div class="text-sm space-y-1 text-slate-600 mb-4">
             <p><span class="font-medium">Tarih:</span> ${new Date(o.createdAt).toLocaleString('tr-TR')}</p>
+            <p><span class="font-medium">Alıcı:</span> ${esc(o.shippingName || o.customerName)}</p>
+            <p><span class="font-medium">Telefon:</span> ${esc(o.shippingPhone || 'Telefon girilmemiş')}</p>
             <p><span class="font-medium">Adres:</span> ${esc(o.shippingAddress)}</p>
             ${o.trackingNumber ? `<p><span class="font-medium">Kargo:</span> ${esc(o.trackingCompany)} — <span class="font-mono font-bold">${esc(o.trackingNumber)}</span></p>` : ''}
             ${o.couponCode ? `<p><span class="font-medium">Kupon:</span> ${esc(o.couponCode)} (−${money(o.discount)})</p>` : ''}
@@ -966,7 +1000,7 @@ async function renderAdmin(app) {
   app.innerHTML = `<div class="fade-in"><div class="h-12 w-72 rounded-xl skeleton mb-6"></div>${'<div class="h-64 rounded-2xl skeleton mb-4"></div>'}</div>`;
 
   const tabs = [
-    ['products', 'Ürünler'], ['orders', 'Siparişler'], ['coupons', 'Kuponlar'], ['banners', 'Bannerlar'], ['categories', 'Kategoriler']
+    ['products', 'Ürünler'], ['orders', 'Siparişler'], ['couriers', 'Kuryeler'], ['coupons', 'Kuponlar'], ['banners', 'Bannerlar'], ['categories', 'Kategoriler']
   ];
   app.innerHTML = `
     <div class="fade-in">
@@ -1022,6 +1056,7 @@ async function loadAdminTab() {
   el.innerHTML = '<div class="h-64 rounded-2xl skeleton"></div>';
   if (adminTab === 'products') await adminProducts(el);
   else if (adminTab === 'orders') await adminOrders(el);
+  else if (adminTab === 'couriers') await adminCouriers(el);
   else if (adminTab === 'coupons') await adminCoupons(el);
   else if (adminTab === 'banners') await adminBanners(el);
   else if (adminTab === 'categories') await adminCategories(el);
@@ -1252,35 +1287,50 @@ function renderAdminOrders(orders) {
             <select onchange="updateOrderStatus('${o.id}', this.value)" class="h-9 px-2 rounded-lg border border-slate-300 text-sm bg-white">
               <option value="">Durum güncelle...</option>
               ${o.status !== 'delivered' ? `<option value="preparing">Hazırlanıyor</option>` : ''}
-              <option value="shipped">Kargoya Ver (kargo bilgisi gir)</option>
+              
               <option value="delivered">Teslim Edildi</option>
               ${o.status === 'return_requested' ? '' : '<option value="cancelled">İptal Edildi</option>'}
             </select>`}
+          <button onclick="viewAdminOrder('${o.id}')" class="h-9 px-3 rounded-lg border border-slate-300 text-xs">Detay</button>
+          ${['preparing','shipped'].includes(o.status) ? `<button onclick="openShipModal('${o.id}')" class="h-9 px-3 rounded-lg bg-brand-600 text-white text-xs">${o.status === 'shipped' ? 'Kargo Bilgisini Düzenle' : 'Kargoya Ver'}</button>` : ''}
         </div>
       </div>
       <div class="mt-2 text-sm text-slate-600">${o.items.map(i => `${esc(i.productName)} × ${i.quantity}`).join(' · ')}</div>
+      <div class="mt-3 grid sm:grid-cols-2 gap-2 text-xs text-slate-500"><p><b>Teslimat:</b> ${esc(o.shippingName || o.customerName)} · ${esc(o.shippingPhone || 'Telefon girilmemiş')}</p><p><b>Adres:</b> ${esc(o.shippingAddress)}</p><p><b>Kurye:</b> ${esc(o.courierName || 'Atanmadı')}</p><p><b>Kargo:</b> ${esc(o.trackingCompany || '-')} · ${esc(o.trackingNumber || '-')}</p>${o.deliveryNote ? `<p class="sm:col-span-2"><b>Teslimat notu:</b> ${esc(o.deliveryNote)}</p>` : ''}</div>
       ${o.status === 'return_requested' ? '<p class="mt-2 text-sm text-purple-700 font-medium">Bu sipariş için iade talebi var. Teslim edildi olarak işaretleyebilir veya iptal edip stoğa geri ekleyebilirsiniz (İptal seçeneği stoğu geri ekler).</p>' : ''}
     </div>`).join('');
 }
 
 async function updateOrderStatus(id, status) {
   if (!status) return;
-  let company = null, number = null;
-  if (status === 'shipped') {
-    company = prompt('Kargo firması (örn. Yurtiçi Kargo):');
-    if (!company) { loadAdminTab(); return; }
-    number = prompt('Takip numarası:');
-    if (!number) { loadAdminTab(); return; }
-  }
-  try {
-    await API.patch(`/orders/admin/${id}/status`, { status, trackingCompany: company, trackingNumber: number });
-    toast('Sipariş durumu güncellendi.');
-    loadAdminTab();
-  } catch (err) {
-    toast(err.message, 'error');
-    loadAdminTab();
-  }
+  try { await API.patch(`/orders/admin/${id}/status`, { status, trackingCompany: null, trackingNumber: null }); toast('Sipariş durumu güncellendi.'); loadAdminTab(); }
+  catch (err) { toast(err.message, 'error'); loadAdminTab(); }
 }
+
+async function viewAdminOrder(id) {
+  try { const o=await API.get(`/orders/${id}`); const modal=document.createElement('div'); modal.className='fixed inset-0 z-[80] modal-bg flex items-center justify-center p-4';
+    modal.innerHTML=`<div class="bg-white rounded-2xl p-6 w-full max-w-xl max-h-[85vh] overflow-y-auto"><div class="flex justify-between mb-4"><h3 class="font-bold text-lg">Sipariş #${o.id.slice(0,8).toUpperCase()}</h3><button onclick="this.closest('.fixed').remove()">✕</button></div><div class="text-sm space-y-2"><p><b>Alıcı:</b> ${esc(o.shippingName||o.customerName)}</p><p><b>Telefon:</b> ${esc(o.shippingPhone||'Telefon girilmemiş')}</p><p><b>Adres:</b> ${esc(o.shippingAddress)}</p><p><b>Kurye:</b> ${esc(o.courierName||'Atanmadı')}</p><p><b>Kargo firması:</b> ${esc(o.trackingCompany||'-')}</p><p><b>Takip numarası:</b> ${esc(o.trackingNumber||'-')}</p><p><b>Teslimat notu:</b> ${esc(o.deliveryNote||'-')}</p><p><b>Durum:</b> ${statusLabel(o.status)}</p><p><b>Kargoya verildi:</b> ${o.shippedAt?new Date(o.shippedAt).toLocaleString('tr-TR'):'-'}</p><p><b>Teslim edildi:</b> ${o.deliveredAt?new Date(o.deliveredAt).toLocaleString('tr-TR'):'-'}</p><p><b>Müşteri:</b> ${esc(o.customerName)} · ${esc(o.customerEmail)}</p><hr/><p><b>Ürünler:</b></p>${o.items.map(i=>`<p>${esc(i.productName)} × ${i.quantity} — ${money(i.lineTotal)}</p>`).join('')}<p class="font-bold">Toplam: ${money(o.total)}</p></div><button onclick="this.closest('.fixed').remove()" class="mt-5 w-full p-2 bg-slate-900 text-white rounded-lg">Kapat</button></div>`; document.body.appendChild(modal);
+  } catch(err) { toast(err.message,'error'); }
+}
+
+async function openShipModal(id) {
+  const existing=window.__adminOrders?.find(o=>o.id===id);
+  let couriers=[]; try { couriers=await API.get('/couriers/admin/all'); } catch(err) { return toast(err.message,'error'); }
+  const modal=document.createElement('div'); modal.className='fixed inset-0 z-[80] modal-bg flex items-center justify-center p-4';
+  modal.innerHTML=`<div class="bg-white rounded-2xl p-6 w-full max-w-lg"><h3 class="text-lg font-bold mb-4">Kargo bilgileri</h3><form class="space-y-3"><label class="block text-sm">Kurye (isteğe bağlı)<select name="courierId" class="w-full mt-1 border rounded-lg p-2"><option value="">Kurye seçilmedi</option>${couriers.filter(c=>c.isActive).map(c=>`<option value="${c.id}" ${existing?.courierName===c.fullName?'selected':''}>${esc(c.fullName)}</option>`).join('')}</select></label><label class="block text-sm">Kargo firması<input name="trackingCompany" value="${esc(existing?.trackingCompany||'')}" class="w-full mt-1 border rounded-lg p-2" /></label><label class="block text-sm">Takip numarası<input name="trackingNumber" value="${esc(existing?.trackingNumber||'')}" class="w-full mt-1 border rounded-lg p-2" /></label><label class="block text-sm">Teslimat notu<textarea name="deliveryNote" maxlength="1000" class="w-full mt-1 border rounded-lg p-2">${esc(existing?.deliveryNote||'')}</textarea></label><div class="flex justify-end gap-2"><button type="button" onclick="this.closest('.fixed').remove()" class="px-4 py-2 bg-slate-100 rounded-lg">Vazgeç</button><button class="px-4 py-2 bg-brand-600 text-white rounded-lg">Kaydet</button></div></form></div>`;
+  document.body.appendChild(modal); modal.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await API.patch(`/orders/admin/${id}/ship`,{courierId:f.get('courierId')||null,trackingCompany:f.get('trackingCompany'),trackingNumber:f.get('trackingNumber'),deliveryNote:f.get('deliveryNote')});modal.remove();toast('Kargo bilgileri kaydedildi.');loadAdminTab();}catch(err){toast(err.message,'error');}};
+}
+
+async function adminCouriers(el) {
+ const rows=await API.get('/couriers/admin/all'); window.__couriers=rows;
+ el.innerHTML=`<div class="flex justify-end mb-4"><button onclick="openCourierForm()" class="px-4 py-2 rounded-xl bg-brand-600 text-white">+ Kurye Ekle</button></div><div class="bg-white border rounded-2xl divide-y">${rows.map(c=>`<div class="p-4 flex justify-between"><div><b>${esc(c.fullName)}</b><p class="text-sm text-slate-500">${esc(c.email)} · ${c.isActive?'Aktif':'Pasif'}</p></div><div><button onclick="openCourierForm('${c.id}')" class="text-brand-700 mr-3">Düzenle</button><button onclick="deleteCourier('${c.id}')" class="text-red-600">Sil</button></div></div>`).join('')||'<p class="p-5">Kurye bulunmuyor.</p>'}</div>`;
+}
+async function openCourierForm(id=null){const c=window.__couriers?.find(x=>x.id===id);const m=document.createElement('div');m.className='fixed inset-0 z-[80] modal-bg flex items-center justify-center p-4';m.innerHTML=`<div class="bg-white rounded-2xl p-6 w-full max-w-md"><h3 class="font-bold mb-4">${c?'Kurye Düzenle':'Kurye Ekle'}</h3><form class="space-y-3"><input name="fullName" required placeholder="Ad soyad" value="${esc(c?.fullName||'')}" class="w-full border rounded-lg p-2"><input name="email" required placeholder="E-posta / kullanıcı adı" value="${esc(c?.email||'')}" class="w-full border rounded-lg p-2"><input name="password" type="password" minlength="6" ${c?'':'required'} placeholder="${c?'Yeni şifre (boş bırakılabilir)':'Şifre'}" class="w-full border rounded-lg p-2"><label><input type="checkbox" name="isActive" ${c?.isActive===false?'':'checked'}> Aktif</label><div class="flex justify-end gap-2"><button type="button" onclick="this.closest('.fixed').remove()">Vazgeç</button><button class="px-4 py-2 bg-brand-600 text-white rounded-lg">Kaydet</button></div></form></div>`;document.body.appendChild(m);m.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const d={fullName:f.get('fullName'),email:f.get('email'),password:f.get('password')||null,isActive:f.get('isActive')==='on'};try{if(c)await API.put(`/couriers/${id}`,d);else await API.post('/couriers',d);m.remove();toast('Kurye kaydedildi.');loadAdminTab();}catch(err){toast(err.message,'error');}};}
+async function deleteCourier(id){if(!confirm('Kuryeyi silmek istediğinize emin misiniz?'))return;try{await API.del(`/couriers/${id}`);toast('Kurye silindi.');loadAdminTab();}catch(err){toast(err.message,'error');}}
+
+async function renderCourier(app){const user=API.getUser();if(!user||user.role!=='courier'){app.innerHTML=`<div class="max-w-md mx-auto bg-white border rounded-2xl p-6"><h1 class="text-xl font-bold mb-4">Kurye Girişi</h1><form id="courier-login" class="space-y-3"><input name="email" required placeholder="E-posta / kullanıcı adı" class="w-full border rounded-xl p-3"><input name="password" type="password" required placeholder="Şifre" class="w-full border rounded-xl p-3"><button class="w-full p-3 rounded-xl bg-brand-600 text-white">Giriş Yap</button></form></div>`;document.getElementById('courier-login').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{const a=await API.post('/auth/courier-login',{email:f.get('email'),password:f.get('password')});localStorage.setItem('token',a.accessToken);localStorage.setItem('refreshToken',a.refreshToken);localStorage.setItem('user',JSON.stringify(a.user));location.reload();}catch(err){toast(err.message,'error');}};return;}let orders=[];try{orders=await API.get('/courier/orders');}catch(err){app.innerHTML=esc(err.message);return;}app.innerHTML=`<div><div class="flex justify-between mb-5"><h1 class="text-2xl font-bold">Teslimatlarım</h1><button onclick="logout()" class="px-3 py-2 bg-slate-100 rounded-lg">Çıkış</button></div>${orders.map(o=>`<div class="bg-white border rounded-2xl p-5 mb-3"><b>#${esc(o.orderNumber)} · ${esc(o.recipientName)}</b><p class="text-sm mt-2">${esc(o.phone)}</p><p class="text-sm mt-1">${esc(o.shippingAddress)}</p>${o.trackingCompany||o.trackingNumber?`<p class="text-xs text-slate-500 mt-2">Kargo: ${esc(o.trackingCompany||'-')} · Takip: ${esc(o.trackingNumber||'-')}</p>`:''}${o.deliveryNote?`<p class="text-sm mt-2">Not: ${esc(o.deliveryNote)}</p>`:''}<button onclick="deliverCourierOrder('${o.id}')" class="mt-4 px-4 py-2 bg-emerald-600 text-white rounded-lg">Teslim Edildi</button></div>`).join('')||'<p>Atanmış teslimat yok.</p>'}</div>`;}
+async function deliverCourierOrder(id){if(!confirm('Siparişin teslim edildiğini onaylıyor musunuz?'))return;try{await API.patch(`/courier/orders/${id}/deliver`,{});toast('Sipariş teslim edildi.');renderCourier(document.getElementById('app'));}catch(err){toast(err.message,'error');}}
+
 
 // ----- admin: coupons -----
 async function adminCoupons(el) {
