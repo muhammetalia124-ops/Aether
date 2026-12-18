@@ -20,7 +20,7 @@ public class CouponsController : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Coupon)]
     public async Task<IActionResult> Validate([FromBody] ValidateCouponRequest request) =>
-        Ok(await _couponService.ValidateAsync(request.Code, request.CartTotal));
+        Ok(await _couponService.ValidateAsync(request.Code, request.CartTotal, request.Items));
 
     [HttpGet("admin/all")]
     [Authorize(Policy = "AdminOnly")]
@@ -47,5 +47,5 @@ public class CouponsController : ControllerBase
         return Ok(new { message = "Kupon silindi." });
     }
 
-    public record ValidateCouponRequest(string? Code, decimal CartTotal);
+    public record ValidateCouponRequest(string? Code, decimal CartTotal, List<CouponItemRequestDto>? Items = null);
 }
