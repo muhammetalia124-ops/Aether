@@ -218,7 +218,7 @@ Tüm yollar `/api` ile başlar. "Giriş" = geçerli access token, "Admin" = `adm
 | GET | `/orders/admin/all` | Admin | Tüm siparişler (`?status=` filtresi) |
 | PATCH | `/orders/admin/{id}/status` | Admin | Hazırlanıyor / teslim edildi / iptal durumunu değiştirir |
 | PATCH | `/orders/admin/{id}/ship` | Admin | Kurye, kargo firması, takip numarası ve teslimat notu kaydeder |
-| DELETE | `/orders/admin/{id}` | Admin | Yalnızca iptal edilmiş siparişi ve bağlı sipariş kalemlerini kalıcı siler |
+| DELETE | `/orders/admin/{id}` | Admin | Yalnızca teslim edilmiş veya iptal edilmiş siparişi ve bağlı sipariş kalemlerini kalıcı siler |
 | GET / PUT | `/profile` | Giriş | Profil görüntüle / güncelle |
 | POST | `/profile/change-password` | Giriş | Şifre değiştir |
 | POST | `/reviews/products/{productId}` | Müşteri / admin | Teslim edilmiş sipariş için yorum ekle |
