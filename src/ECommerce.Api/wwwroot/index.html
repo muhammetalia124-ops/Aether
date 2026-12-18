@@ -58,7 +58,7 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div id="desktop-header-actions" class="hidden md:flex items-center gap-2">
           <button onclick="resetToShowcase()" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
             Vitrin
@@ -73,20 +73,14 @@
             Admin
           </button>
           <div id="auth-area"></div>
-          <button onclick="document.getElementById('mobile-menu').classList.toggle('hidden')" class="md:hidden p-2 rounded-lg hover:bg-slate-100" aria-label="Menüyü aç"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
           <button onclick="openCart()" class="relative flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
             <span id="cart-badge" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-600 text-white text-[11px] font-bold grid place-items-center hidden">0</span>
           </button>
         </div>
+        <button id="mobile-menu-toggle" onclick="toggleMobileMenu()" class="md:hidden p-2 rounded-lg hover:bg-slate-100" aria-label="Menüyü aç" aria-expanded="false"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
       </div>
-      <nav id="mobile-menu" class="hidden md:hidden border-t border-slate-100 py-2 space-y-1">
-        <button onclick="resetToShowcase()" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100">Vitrin</button>
-        <button onclick="document.getElementById('mobile-menu').classList.add('hidden');requireAuth(() => navigate('orders'))" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100">Siparişlerim</button>
-        <button onclick="document.getElementById('mobile-menu').classList.add('hidden');requireAuth(() => navigate('profile'))" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100">Profil</button>
-        <button id="mobile-admin-link" onclick="document.getElementById('mobile-menu').classList.add('hidden');navigate('admin')" class="hidden w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100">Admin</button>
-        <button id="mobile-auth-link" onclick="document.getElementById('mobile-menu').classList.add('hidden');openAuth('login')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100">Giriş Yap</button>
-      </nav>
+      <nav id="mobile-menu" class="hidden md:hidden border-t border-slate-100 py-2 space-y-1" aria-label="Mobil menü"></nav>
       <div id="mobile-search-wrap" class="md:hidden pb-3">
         <div class="relative">
           <input id="search-input-mobile" type="text" placeholder="Ürün ara..."
