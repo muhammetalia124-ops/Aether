@@ -63,10 +63,10 @@ public class OrdersController : ControllerBase
 
     [HttpDelete("admin/{id:guid}")]
     [Authorize(Policy = "AdminOnly")]
-    public async Task<IActionResult> DeleteCancelled(Guid id)
+    public async Task<IActionResult> DeleteHistory(Guid id)
     {
-        await _orderService.DeleteCancelledAsync(id);
-        return Ok(new { message = "İptal edilmiş sipariş silindi." });
+        await _orderService.DeleteHistoryAsync(id);
+        return Ok(new { message = "Sipariş geçmişinden kayıt silindi." });
     }
 
     [HttpPatch("admin/{id:guid}/status")]
