@@ -1326,7 +1326,7 @@ function renderAdminOrders(orders) {
               ${o.status === 'return_requested' ? '' : '<option value="cancelled">İptal Edildi</option>'}
             </select>`}
           <button onclick="viewAdminOrder('${o.id}')" class="h-9 px-3 rounded-lg border border-slate-300 text-xs">Detay</button>
-          ${o.status === 'cancelled' ? `<button onclick="deleteCancelledOrder('${o.id}')" class="h-9 px-3 rounded-lg bg-red-50 text-red-700 border border-red-200 text-xs">Sil</button>` : ''}
+          ${['cancelled', 'delivered'].includes(o.status) ? `<button onclick="deleteOrderHistory('${o.id}')" class="h-9 px-3 rounded-lg bg-red-50 text-red-700 border border-red-200 text-xs">Sil</button>` : ''}
           ${['preparing','shipped'].includes(o.status) ? `<button onclick="openShipModal('${o.id}')" class="h-9 px-3 rounded-lg bg-brand-600 text-white text-xs">${o.status === 'shipped' ? 'Kargo Bilgisini Düzenle' : 'Kargoya Ver'}</button>` : ''}
         </div>
       </div>
@@ -1336,16 +1336,16 @@ function renderAdminOrders(orders) {
     </div>`).join('');
 }
 
-async function deleteCancelledOrder(id) {
+async function deleteOrderHistory(id) {
   const order = window.__adminOrders?.find(o => o.id === id);
-  if (!order || order.status !== 'cancelled') {
-    toast('Yalnızca iptal edilmiş siparişler silinebilir.', 'error');
+  if (!order || !['cancelled', 'delivered'].includes(order.status)) {
+    toast('Yalnızca teslim edilmiş veya iptal edilmiş siparişler silinebilir.', 'error');
     return;
   }
-  if (!confirm(`#${id.slice(0, 8).toUpperCase()} numaralı iptal edilmiş siparişi kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`)) return;
+  if (!confirm(`#${id.slice(0, 8).toUpperCase()} numaralı ${statusLabel(order.status).toLocaleLowerCase('tr-TR')} siparişi kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`)) return;
   try {
     await API.del(`/orders/admin/${id}`);
-    toast('İptal edilmiş sipariş silindi.');
+    toast('Sipariş silindi.');
     await loadAdminTab();
   } catch (err) {
     toast(err.message, 'error');
