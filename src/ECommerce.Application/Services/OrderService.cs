@@ -8,7 +8,6 @@ namespace ECommerce.Application.Services;
 public class OrderService : IOrderService
 {
     private readonly IUnitOfWork _uow;
-
     public OrderService(IUnitOfWork uow) => _uow = uow;
 
     public async Task<List<OrderDto>> GetMyOrdersAsync(Guid userId)
@@ -100,7 +99,7 @@ public class OrderService : IOrderService
     internal static OrderDto Map(Order o) => new(
         o.Id, o.Status, o.SubTotal, o.Discount, o.Total, o.CouponCode, o.ShippingAddress,
         o.TrackingCompany, o.TrackingNumber, o.CreatedAt,
-        o.Items.Select(i => new OrderItemDto(i.Id, i.ProductId, i.ProductName, i.ImageUrl,
+        o.Items.Select(i => new OrderItemDto(i.Id, i.ProductId, i.ProductName, i.ImageUrl ?? i.Product?.Images?.FirstOrDefault()?.Url,
             i.UnitPrice, i.Quantity, i.LineTotal)).ToList(),
-        o.User.Email, o.User.FullName);
+        o.User.Email, o.User.FullName, o.PaymentProvider, o.PaymentReference);
 }

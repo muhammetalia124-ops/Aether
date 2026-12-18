@@ -15,7 +15,7 @@ public class CategoryService : ICategoryService
     {
         var categories = await _uow.Categories.GetAllWithCountsAsync();
         return categories
-            .Select(c => new CategoryDto(c.Id, c.Name, c.Products.Count))
+            .Select(c => new CategoryDto(c.Id, c.Name, c.Products.Count, c.ImageUrl))
             .ToList();
     }
 
@@ -23,10 +23,10 @@ public class CategoryService : ICategoryService
     {
         if (string.IsNullOrWhiteSpace(dto.Name))
             throw new ValidationException("Kategori adi zorunludur.");
-        var category = new Category { Name = dto.Name.Trim() };
+        var category = new Category { Name = dto.Name.Trim(), ImageUrl = dto.ImageUrl };
         await _uow.Categories.AddAsync(category);
         await _uow.SaveChangesAsync();
-        return new CategoryDto(category.Id, category.Name, 0);
+        return new CategoryDto(category.Id, category.Name, 0, category.ImageUrl);
     }
 
     public async Task DeleteAsync(Guid id)
