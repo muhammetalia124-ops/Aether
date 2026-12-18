@@ -78,7 +78,10 @@
             <span id="cart-badge" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-600 text-white text-[11px] font-bold grid place-items-center hidden">0</span>
           </button>
         </div>
-        <button id="mobile-menu-toggle" onclick="toggleMobileMenu()" class="md:hidden p-2 rounded-lg hover:bg-slate-100" aria-label="Menüyü aç" aria-expanded="false"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+        <div class="md:hidden flex items-center gap-2 shrink-0">
+          <button id="mobile-login-button" onclick="openAuth('login')" class="hidden h-10 px-4 rounded-xl bg-brand-600 text-white text-sm font-semibold">Giriş</button>
+          <button id="mobile-menu-toggle" onclick="toggleMobileMenu()" class="p-2 rounded-lg hover:bg-slate-100" aria-label="Menüyü aç" aria-expanded="false"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+        </div>
       </div>
       <nav id="mobile-menu" class="hidden md:hidden border-t border-slate-100 py-2 space-y-1" aria-label="Mobil menü"></nav>
       <div id="mobile-search-wrap" class="md:hidden pb-3">
