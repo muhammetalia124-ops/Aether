@@ -89,6 +89,7 @@ const API = (() => {
 
     async register(data) { const auth = await this.post('/auth/register', data); setSession(auth); return auth; },
     async login(data) { const auth = await this.post('/auth/login', data); setSession(auth); return auth; },
+    async courierLogin(data) { const auth = await this.post('/auth/courier-login', data); setSession(auth); return auth; },
     logout() {
       const token = refreshToken;
       clearSession();
@@ -102,7 +103,11 @@ const API = (() => {
       }
     },
     getUser: () => user,
+    updateUser(data) { user = { ...user, ...data }; localStorage.setItem('user', JSON.stringify(user)); if (onAuthChanged) onAuthChanged(user); },
     isAdmin: () => user?.role === 'admin',
+    isCourier: () => user?.role === 'courier',
+    isCustomer: () => user?.role === 'customer',
+    hasRole: (...roles) => !!user && roles.includes(user.role),
     onAuthChanged(fn) { onAuthChanged = fn; }
   };
 })();

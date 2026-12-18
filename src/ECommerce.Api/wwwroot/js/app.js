@@ -202,81 +202,60 @@ function logout() {
 }
 
 function toggleMobileMenu() {
-  const menu = document.getElementById('mobile-menu');
-  const toggle = document.getElementById('mobile-menu-toggle');
+  const menu = document.getElementById('site-menu');
+  const toggle = document.getElementById('site-menu-toggle');
   if (!menu) return;
   menu.classList.toggle('hidden');
   toggle?.setAttribute('aria-expanded', String(!menu.classList.contains('hidden')));
 }
 
 function closeMobileMenu() {
-  const menu = document.getElementById('mobile-menu');
-  const toggle = document.getElementById('mobile-menu-toggle');
+  const menu = document.getElementById('site-menu');
+  const toggle = document.getElementById('site-menu-toggle');
   menu?.classList.add('hidden');
   toggle?.setAttribute('aria-expanded', 'false');
 }
 
 function renderMobileMenu(user) {
-  const menu = document.getElementById('mobile-menu');
+  const menu = document.getElementById('site-menu');
   if (!menu) return;
-  const item = (label, action, extra = '') => `<button onclick="closeMobileMenu();${action}" class="w-full text-left px-3 py-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 ${extra}">${label}</button>`;
+  const item = (label, action, extra = '') => `<button onclick="closeMobileMenu();${action}" class="w-full text-left px-4 py-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 ${extra}">${label}</button>`;
   const divider = '<div class="my-1 border-t border-slate-100"></div>';
-  if (user?.role === 'courier') {
-    menu.innerHTML = item('Kurye Paneli', "navigate('courier')") + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
-  } else if (user && API.isAdmin()) {
-    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Admin Paneli', "navigate('admin')", 'text-amber-700') + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
-  } else if (user) {
-    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()') + item('Siparişlerim', "navigate('orders')") + item('Profil', "navigate('profile')") + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
-  } else {
-    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()') + divider + item('Müşteri Girişi', "openAuth('login')") + item('Kurye Girişi', "navigate('courier')", 'text-emerald-700') + item('Admin Girişi', "openAuth('login')", 'text-amber-700');
+  if (API.isCourier()) {
+    menu.innerHTML = item('Teslimatlarım', "navigate('courier')", 'text-emerald-700') + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
+    return;
   }
+  let html = item('Vitrin', 'resetToShowcase()') + item('Sepetim', 'openCart()');
+  if (user) {
+    html += item('Siparişlerim', "navigate('orders')") + item('Profil', "navigate('profile')");
+    if (API.isAdmin()) html += divider + item('Yönetim Paneli', "navigate('admin')", 'text-amber-700');
+    html += divider + item('Çıkış Yap', 'logout()', 'text-red-600');
+  } else {
+    html += divider + item('Giriş Yap', "openAuth('login')", 'text-brand-700');
+  }
+  menu.innerHTML = html;
 }
 
 function renderAuthArea() {
   const area = document.getElementById('auth-area');
   const user = API.getUser();
-  document.getElementById('btn-admin').classList.toggle('hidden', !(user && API.isAdmin()));
-  const courierMode = user?.role === 'courier';
-  const courierButton = document.getElementById('btn-courier');
-  if (courierButton) {
-    courierButton.classList.toggle('hidden', !courierMode && !!user);
-    courierButton.textContent = courierMode ? 'Teslimatlarım' : 'Kurye Girişi';
-    courierButton.onclick = () => courierMode ? navigate('courier') : navigate('courier');
-  }
-  if (courierMode) closeMobileMenu();
-  const ordersButton = document.getElementById('btn-orders'); if (ordersButton) ordersButton.style.display = (courierMode || (user && API.isAdmin())) ? 'none' : '';
-  const cartButton = document.querySelector('#desktop-header-actions button[onclick="openCart()"]'); if (cartButton) cartButton.style.display = (courierMode || (user && API.isAdmin())) ? 'none' : '';
-  const homeButton = document.querySelector('header button[onclick="resetToShowcase()"]'); if (homeButton) homeButton.style.display = courierMode ? 'none' : '';
-  const desktopSearch = document.getElementById('desktop-search-wrap'); if (desktopSearch) desktopSearch.style.display = courierMode ? 'none' : '';
-  const mobileSearch = document.getElementById('mobile-search-wrap'); if (mobileSearch) mobileSearch.style.display = courierMode ? 'none' : '';
+  const courierMode = API.isCourier();
+  const toggle = document.getElementById('site-menu-toggle');
+  if (toggle) toggle.classList.toggle('hidden', courierMode);
+  const cartButton = document.getElementById('header-cart-button');
+  if (cartButton) cartButton.classList.toggle('hidden', courierMode);
+  const desktopSearch = document.getElementById('desktop-search-wrap');
+  const mobileSearch = document.getElementById('mobile-search-wrap');
+  if (desktopSearch) desktopSearch.classList.toggle('hidden', courierMode);
+  if (mobileSearch) mobileSearch.classList.toggle('hidden', courierMode);
   renderMobileMenu(user);
-  if (user && user.role === 'courier') {
-    area.innerHTML = `<button onclick="navigate('courier')" class="px-3 py-2 text-sm font-semibold text-emerald-700">Teslimatlarım</button>`;
+  if (!area) return;
+  if (courierMode) {
+    area.innerHTML = '';
   } else if (user) {
-    area.innerHTML = `
-      <div class="relative">
-        <button onclick="toggleProfileMenu()" id="profile-btn" class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-100 transition">
-          <div class="w-8 h-8 rounded-full bg-brand-600 text-white grid place-items-center text-sm font-bold">${esc(user.fullName.charAt(0).toUpperCase())}</div>
-          <span class="hidden lg:block text-sm font-medium max-w-[120px] truncate">${esc(user.fullName)}</span>
-        </button>
-        <div id="profile-menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50">
-          <button onclick="navigate('profile')" class="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            Profil Ayarları
-          </button>
-          <button onclick="navigate('orders')" class="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg>
-            Siparişlerim
-          </button>
-          <div class="border-t border-slate-100 my-1"></div>
-          <button onclick="logout()" class="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
-            Çıkış Yap
-          </button>
-        </div>
-      </div>`;
+    area.innerHTML = `<button onclick="navigate('profile')" class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-100" aria-label="Profil"><span class="w-8 h-8 rounded-full bg-brand-600 text-white grid place-items-center text-sm font-bold">${esc(user.fullName.charAt(0).toUpperCase())}</span><span class="hidden lg:block text-sm font-medium max-w-[120px] truncate">${esc(user.fullName)}</span></button>`;
   } else {
-    area.innerHTML = `<button onclick="openAuth('login')" class="h-9 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">Giriş Yap</button>`;
+    area.innerHTML = `<button onclick="openAuth('login')" class="h-9 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">Giriş</button>`;
   }
 }
 
@@ -399,7 +378,7 @@ function resetToShowcase() {
   currentPage = 1;
   ['search-input', 'search-input-mobile'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   document.getElementById('mobile-filter-panel')?.classList.add('hidden');
-  document.getElementById('mobile-menu')?.classList.add('hidden');
+  document.getElementById('site-menu')?.classList.add('hidden');
   navigate('home'); window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -1000,10 +979,7 @@ async function renderProfile(app) {
     const fd = new FormData(e.target);
     try {
       await API.put('/profile', { fullName: fd.get('fullName'), phone: fd.get('phone') || null, address: fd.get('address') || null });
-      const u = API.getUser();
-      u.fullName = fd.get('fullName');
-      localStorage.setItem('user', JSON.stringify(u));
-      renderAuthArea();
+      API.updateUser({ fullName: fd.get('fullName') });
       toast('Profiliniz güncellendi.');
     } catch (err) { toast(err.message, 'error'); }
   };
@@ -1379,7 +1355,7 @@ async function adminCouriers(el) {
 async function openCourierForm(id=null){const c=window.__couriers?.find(x=>x.id===id);const m=document.createElement('div');m.className='fixed inset-0 z-[80] modal-bg flex items-center justify-center p-4';m.innerHTML=`<div class="bg-white rounded-2xl p-6 w-full max-w-md"><h3 class="font-bold mb-4">${c?'Kurye Düzenle':'Kurye Ekle'}</h3><form class="space-y-3"><input name="fullName" required placeholder="Ad soyad" value="${esc(c?.fullName||'')}" class="w-full border rounded-lg p-2"><input name="email" required placeholder="E-posta / kullanıcı adı" value="${esc(c?.email||'')}" class="w-full border rounded-lg p-2"><input name="password" type="password" minlength="6" ${c?'':'required'} placeholder="${c?'Yeni şifre (boş bırakılabilir)':'Şifre'}" class="w-full border rounded-lg p-2"><label><input type="checkbox" name="isActive" ${c?.isActive===false?'':'checked'}> Aktif</label><div class="flex justify-end gap-2"><button type="button" onclick="this.closest('.fixed').remove()">Vazgeç</button><button class="px-4 py-2 bg-brand-600 text-white rounded-lg">Kaydet</button></div></form></div>`;document.body.appendChild(m);m.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const d={fullName:f.get('fullName'),email:f.get('email'),password:f.get('password')||null,isActive:f.get('isActive')==='on'};try{if(c)await API.put(`/couriers/${id}`,d);else await API.post('/couriers',d);m.remove();toast('Kurye kaydedildi.');loadAdminTab();}catch(err){toast(err.message,'error');}};}
 async function deleteCourier(id){if(!confirm('Kuryeyi silmek istediğinize emin misiniz?'))return;try{await API.del(`/couriers/${id}`);toast('Kurye silindi.');loadAdminTab();}catch(err){toast(err.message,'error');}}
 
-async function renderCourier(app){const user=API.getUser();if(!user||user.role!=='courier'){app.innerHTML=`<div class="max-w-md mx-auto bg-white border rounded-2xl p-6"><h1 class="text-xl font-bold mb-4">Kurye Girişi</h1><form id="courier-login" class="space-y-3"><input name="email" required placeholder="E-posta / kullanıcı adı" class="w-full border rounded-xl p-3"><input name="password" type="password" required placeholder="Şifre" class="w-full border rounded-xl p-3"><button class="w-full p-3 rounded-xl bg-brand-600 text-white">Giriş Yap</button></form></div>`;document.getElementById('courier-login').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{const a=await API.post('/auth/courier-login',{email:f.get('email'),password:f.get('password')});localStorage.setItem('token',a.accessToken);localStorage.setItem('refreshToken',a.refreshToken);localStorage.setItem('user',JSON.stringify(a.user));location.reload();}catch(err){toast(err.message,'error');}};return;}let orders=[];try{orders=await API.get('/courier/orders');}catch(err){app.innerHTML=esc(err.message);return;}app.innerHTML=`<div><div class="flex justify-between mb-5"><h1 class="text-2xl font-bold">Teslimatlarım</h1><button onclick="logout()" class="px-3 py-2 bg-slate-100 rounded-lg">Çıkış</button></div>${orders.map(o=>`<div class="bg-white border rounded-2xl p-5 mb-3"><b>#${esc(o.orderNumber)} · ${esc(o.recipientName)}</b><p class="text-sm mt-2">${esc(o.phone)}</p><p class="text-sm mt-1">${esc(o.shippingAddress)}</p>${o.trackingCompany||o.trackingNumber?`<p class="text-xs text-slate-500 mt-2">Kargo: ${esc(o.trackingCompany||'-')} · Takip: ${esc(o.trackingNumber||'-')}</p>`:''}${o.deliveryNote?`<p class="text-sm mt-2">Not: ${esc(o.deliveryNote)}</p>`:''}<button onclick="deliverCourierOrder('${o.id}')" class="mt-4 px-4 py-2 bg-emerald-600 text-white rounded-lg">Teslim Edildi</button></div>`).join('')||'<p>Atanmış teslimat yok.</p>'}</div>`;}
+async function renderCourier(app){const user=API.getUser();if(!user||user.role!=='courier'){app.innerHTML=`<div class="max-w-md mx-auto bg-white border rounded-2xl p-6"><h1 class="text-xl font-bold mb-4">Kurye Girişi</h1><form id="courier-login" class="space-y-3"><input name="email" required placeholder="E-posta / kullanıcı adı" class="w-full border rounded-xl p-3"><input name="password" type="password" required placeholder="Şifre" class="w-full border rounded-xl p-3"><button class="w-full p-3 rounded-xl bg-brand-600 text-white">Giriş Yap</button></form></div>`;document.getElementById('courier-login').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await API.courierLogin({email:f.get('email'),password:f.get('password')});location.reload();}catch(err){toast(err.message,'error');}};return;}let orders=[];try{orders=await API.get('/courier/orders');}catch(err){app.innerHTML=esc(err.message);return;}app.innerHTML=`<div><div class="flex justify-between mb-5"><h1 class="text-2xl font-bold">Teslimatlarım</h1><button onclick="logout()" class="px-3 py-2 bg-slate-100 rounded-lg">Çıkış</button></div>${orders.map(o=>`<div class="bg-white border rounded-2xl p-5 mb-3"><b>#${esc(o.orderNumber)} · ${esc(o.recipientName)}</b><p class="text-sm mt-2">${esc(o.phone)}</p><p class="text-sm mt-1">${esc(o.shippingAddress)}</p>${o.trackingCompany||o.trackingNumber?`<p class="text-xs text-slate-500 mt-2">Kargo: ${esc(o.trackingCompany||'-')} · Takip: ${esc(o.trackingNumber||'-')}</p>`:''}${o.deliveryNote?`<p class="text-sm mt-2">Not: ${esc(o.deliveryNote)}</p>`:''}<button onclick="deliverCourierOrder('${o.id}')" class="mt-4 px-4 py-2 bg-emerald-600 text-white rounded-lg">Teslim Edildi</button></div>`).join('')||'<p>Atanmış teslimat yok.</p>'}</div>`;}
 async function deliverCourierOrder(id){if(!confirm('Siparişin teslim edildiğini onaylıyor musunuz?'))return;try{await API.patch(`/courier/orders/${id}/deliver`,{});toast('Sipariş teslim edildi.');renderCourier(document.getElementById('app'));}catch(err){toast(err.message,'error');}}
 
 
