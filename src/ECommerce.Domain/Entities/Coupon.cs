@@ -8,6 +8,8 @@ public class Coupon
     public decimal Value { get; set; }
     public decimal MinCartTotal { get; set; }
     public DateTime? ExpiresAt { get; set; }
+    public Guid? CategoryId { get; set; }
+    public Category? Category { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

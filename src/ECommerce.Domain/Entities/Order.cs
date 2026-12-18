@@ -10,6 +10,8 @@ public class Order
     public decimal Discount { get; set; }
     public decimal Total { get; set; }
     public string? CouponCode { get; set; }
+    public string? PaymentProvider { get; set; }
+    public string? PaymentReference { get; set; }
     public string ShippingAddress { get; set; } = default!;
     public string? TrackingCompany { get; set; }
     public string? TrackingNumber { get; set; }
