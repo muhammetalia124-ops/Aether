@@ -201,21 +201,55 @@ function logout() {
   toast('Çıkış yapıldı.', 'info');
 }
 
+function toggleMobileMenu() {
+  const menu = document.getElementById('mobile-menu');
+  const toggle = document.getElementById('mobile-menu-toggle');
+  if (!menu) return;
+  menu.classList.toggle('hidden');
+  toggle?.setAttribute('aria-expanded', String(!menu.classList.contains('hidden')));
+}
+
+function closeMobileMenu() {
+  const menu = document.getElementById('mobile-menu');
+  const toggle = document.getElementById('mobile-menu-toggle');
+  menu?.classList.add('hidden');
+  toggle?.setAttribute('aria-expanded', 'false');
+}
+
+function renderMobileMenu(user) {
+  const menu = document.getElementById('mobile-menu');
+  if (!menu) return;
+  const item = (label, action, extra = '') => `<button onclick="closeMobileMenu();${action}" class="w-full text-left px-3 py-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 ${extra}">${label}</button>`;
+  const divider = '<div class="my-1 border-t border-slate-100"></div>';
+  if (user?.role === 'courier') {
+    menu.innerHTML = item('Kurye Paneli', "navigate('courier')") + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
+  } else if (user && API.isAdmin()) {
+    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Admin Paneli', "navigate('admin')", 'text-amber-700') + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
+  } else if (user) {
+    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()') + item('Siparişlerim', "navigate('orders')") + item('Profil', "navigate('profile')") + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
+  } else {
+    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()') + divider + item('Müşteri Girişi', "openAuth('login')") + item('Kurye Girişi', "navigate('courier')", 'text-emerald-700') + item('Admin Girişi', "openAuth('login')", 'text-amber-700');
+  }
+}
+
 function renderAuthArea() {
   const area = document.getElementById('auth-area');
   const user = API.getUser();
   document.getElementById('btn-admin').classList.toggle('hidden', !(user && API.isAdmin()));
   const courierMode = user?.role === 'courier';
   const courierButton = document.getElementById('btn-courier');
-  if (courierButton) { courierButton.classList.toggle('hidden', !courierMode); courierButton.textContent = 'Teslimatlarım'; }
-  if (courierMode) document.getElementById('mobile-menu')?.classList.add('hidden');
-  const ordersButton = document.getElementById('btn-orders'); if (ordersButton) ordersButton.style.display = courierMode ? 'none' : '';
-  const cartButton = document.querySelector('button[onclick="openCart()"]'); if (cartButton) cartButton.style.display = courierMode ? 'none' : '';
+  if (courierButton) {
+    courierButton.classList.toggle('hidden', !courierMode && !!user);
+    courierButton.textContent = courierMode ? 'Teslimatlarım' : 'Kurye Girişi';
+    courierButton.onclick = () => courierMode ? navigate('courier') : navigate('courier');
+  }
+  if (courierMode) closeMobileMenu();
+  const ordersButton = document.getElementById('btn-orders'); if (ordersButton) ordersButton.style.display = (courierMode || (user && API.isAdmin())) ? 'none' : '';
+  const cartButton = document.querySelector('#desktop-header-actions button[onclick="openCart()"]'); if (cartButton) cartButton.style.display = (courierMode || (user && API.isAdmin())) ? 'none' : '';
   const homeButton = document.querySelector('header button[onclick="resetToShowcase()"]'); if (homeButton) homeButton.style.display = courierMode ? 'none' : '';
   const desktopSearch = document.getElementById('desktop-search-wrap'); if (desktopSearch) desktopSearch.style.display = courierMode ? 'none' : '';
   const mobileSearch = document.getElementById('mobile-search-wrap'); if (mobileSearch) mobileSearch.style.display = courierMode ? 'none' : '';
-  const mobileAdmin = document.getElementById('mobile-admin-link'); if (mobileAdmin) mobileAdmin.classList.toggle('hidden', !(user && API.isAdmin()));
-  const mobileAuth = document.getElementById('mobile-auth-link'); if (mobileAuth) { mobileAuth.textContent = user ? 'Çıkış Yap' : 'Giriş Yap'; mobileAuth.onclick = () => { document.getElementById('mobile-menu').classList.add('hidden'); user ? logout() : openAuth('login'); }; }
+  renderMobileMenu(user);
   if (user && user.role === 'courier') {
     area.innerHTML = `<button onclick="navigate('courier')" class="px-3 py-2 text-sm font-semibold text-emerald-700">Teslimatlarım</button>`;
   } else if (user) {
@@ -1064,29 +1098,25 @@ async function loadAdminTab() {
 
 // ----- admin: products -----
 async function adminProducts(el) {
-  const [result, cats] = await Promise.all([API.get('/products?featured=true&page=1&pageSize=100'), API.get('/categories')]);
+  const [result, cats] = await Promise.all([API.get('/products?page=1&pageSize=100'), API.get('/categories')]);
   window.__adminCats = cats;
-  const showArchived = window.__showArchivedProducts === true;
-  const visibleProducts = result.items.filter(p => showArchived ? !p.isActive : p.isActive);
   el.innerHTML = `
-    <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
-      <button onclick="window.__showArchivedProducts = ${!showArchived}; loadAdminTab()" class="h-10 px-4 rounded-xl border border-slate-300 bg-white text-sm font-semibold">${showArchived ? 'Satıştaki ürünleri göster' : 'Arşivlenen ürünleri göster'} (${result.items.filter(p => showArchived ? p.isActive : !p.isActive).length})</button>
+    <div class="flex justify-end mb-4">
       <button onclick="openProductForm()" class="h-10 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition">+ Yeni Ürün</button>
     </div>
-    <div class="text-xs text-slate-500 mb-2">${showArchived ? 'Arşivlenen ürünler sipariş geçmişi nedeniyle veritabanında korunur; bu listeden satışa geri alınabilir.' : 'Satışta olan ürünler listeleniyor. Sipariş geçmişi bulunan ürünler arşiv görünümünde tutulur.'}</div>
     <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
       <table class="w-full text-sm">
         <thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
           <th class="px-4 py-3">Ürün</th><th class="px-4 py-3">Kategori</th>
           <th class="px-4 py-3">Fiyat (TL)</th><th class="px-4 py-3">Stok</th><th class="px-4 py-3">Vitrin</th><th class="px-4 py-3"></th>
         </tr></thead>
-        <tbody>${visibleProducts.map(p => `
+        <tbody>${result.items.map(p => `
           <tr class="border-b border-slate-100 hover:bg-slate-50">
             <td class="px-4 py-3">
               <div class="flex items-center gap-3">
                 <img src="${esc(coverUrl(p))}" class="w-10 h-10 rounded-lg object-cover bg-slate-100" />
                 <span class="font-semibold text-slate-800">${esc(p.name)}</span>
-                ${p.isActive ? '' : '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold">ARŞİVDE</span>'}
+                ${p.isActive ? '' : '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold">PASİF</span>'}
               </div>
             </td>
             <td class="px-4 py-3 text-slate-600">${esc(p.categoryName)}</td>
@@ -1248,7 +1278,7 @@ async function deleteProduct(id) {
   if (!confirm('Bu ürünü silmek istediğinize emin misiniz?')) return;
   try {
     await API.del(`/products/${id}`);
-    toast('Ürün sipariş geçmişi nedeniyle arşive alındı; eski sipariş kayıtları korundu.');
+    toast('Ürün silindi.');
     loadAdminTab();
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -1296,6 +1326,7 @@ function renderAdminOrders(orders) {
               ${o.status === 'return_requested' ? '' : '<option value="cancelled">İptal Edildi</option>'}
             </select>`}
           <button onclick="viewAdminOrder('${o.id}')" class="h-9 px-3 rounded-lg border border-slate-300 text-xs">Detay</button>
+          ${o.status === 'cancelled' ? `<button onclick="deleteCancelledOrder('${o.id}')" class="h-9 px-3 rounded-lg bg-red-50 text-red-700 border border-red-200 text-xs">Sil</button>` : ''}
           ${['preparing','shipped'].includes(o.status) ? `<button onclick="openShipModal('${o.id}')" class="h-9 px-3 rounded-lg bg-brand-600 text-white text-xs">${o.status === 'shipped' ? 'Kargo Bilgisini Düzenle' : 'Kargoya Ver'}</button>` : ''}
         </div>
       </div>
@@ -1303,6 +1334,22 @@ function renderAdminOrders(orders) {
       <div class="mt-3 grid sm:grid-cols-2 gap-2 text-xs text-slate-500"><p><b>Teslimat:</b> ${esc(o.shippingName || o.customerName)} · ${esc(o.shippingPhone || 'Telefon girilmemiş')}</p><p><b>Adres:</b> ${esc(o.shippingAddress)}</p><p><b>Kurye:</b> ${esc(o.courierName || 'Atanmadı')}</p><p><b>Kargo:</b> ${esc(o.trackingCompany || '-')} · ${esc(o.trackingNumber || '-')}</p>${o.deliveryNote ? `<p class="sm:col-span-2"><b>Teslimat notu:</b> ${esc(o.deliveryNote)}</p>` : ''}</div>
       ${o.status === 'return_requested' ? '<p class="mt-2 text-sm text-purple-700 font-medium">Bu sipariş için iade talebi var. Teslim edildi olarak işaretleyebilir veya iptal edip stoğa geri ekleyebilirsiniz (İptal seçeneği stoğu geri ekler).</p>' : ''}
     </div>`).join('');
+}
+
+async function deleteCancelledOrder(id) {
+  const order = window.__adminOrders?.find(o => o.id === id);
+  if (!order || order.status !== 'cancelled') {
+    toast('Yalnızca iptal edilmiş siparişler silinebilir.', 'error');
+    return;
+  }
+  if (!confirm(`#${id.slice(0, 8).toUpperCase()} numaralı iptal edilmiş siparişi kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`)) return;
+  try {
+    await API.del(`/orders/admin/${id}`);
+    toast('İptal edilmiş sipariş silindi.');
+    await loadAdminTab();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
 }
 
 async function updateOrderStatus(id, status) {
@@ -1577,11 +1624,11 @@ async function adminCategories(el) {
   el.innerHTML = `
     <div class="grid md:grid-cols-2 gap-6">
       <div class="bg-white rounded-2xl border border-slate-200 p-5">
-        <h3 class="font-bold text-slate-900 mb-1">Kategoriler</h3><p class="text-xs text-slate-500 mb-4">Arşiv kategorisi, eski siparişlerde kullanılan pasif ürünleri korur. Bu sistem kategorisi silinemez.</p>
+        <h3 class="font-bold text-slate-900 mb-4">Kategoriler</h3>
         <div class="space-y-2">
           ${cats.map(c => `<div class="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3">
             <div class="flex items-center gap-3 min-w-0">${c.imageUrl ? `<img src="${esc(c.imageUrl)}" class="w-10 h-10 rounded-lg object-cover" />` : ''}<span class="font-semibold text-slate-800">${esc(c.name)} <span class="text-xs text-slate-400 font-normal">(${c.productCount} ürün)</span></span></div>
-            ${c.name.toLocaleLowerCase('tr-TR') === 'arşiv' ? '<span class="text-xs text-slate-400">Sistem</span>' : `<button onclick="deleteCategory('${c.id}')" class="text-red-500 hover:text-red-700 text-sm font-semibold">Sil</button>`}
+            <button onclick="deleteCategory('${c.id}')" class="text-red-500 hover:text-red-700 text-sm font-semibold">Sil</button>
           </div>`).join('') || '<p class="text-sm text-slate-500">Kategori yok.</p>'}
         </div>
       </div>
