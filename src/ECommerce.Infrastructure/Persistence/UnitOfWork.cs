@@ -48,7 +48,7 @@ public class UnitOfWork : IUnitOfWork
     public Task<int> SaveChangesAsync() => _context.SaveChangesAsync();
 
     public async Task<(Order Order, decimal SubTotal, decimal Discount, decimal Total)> CheckoutAsync(
-        Guid userId, CreateOrderDto dto, string address)
+        Guid userId, CreateOrderDto dto, string address, string shippingName, string shippingPhone)
     {
         await using var transaction = await _context.Database.BeginTransactionAsync();
         try
@@ -118,6 +118,8 @@ public class UnitOfWork : IUnitOfWork
                 PaymentProvider = _payment.Provider,
                 PaymentReference = payment.Reference,
                 ShippingAddress = address,
+                ShippingName = shippingName,
+                ShippingPhone = shippingPhone,
                 Items = items
             };
             await _context.Orders.AddAsync(order);

@@ -40,16 +40,24 @@ public static class DbInitializer
     private static async Task SeedAdminAsync(
         IServiceProvider services, ECommerceDbContext context, ILogger logger, CancellationToken cancellationToken)
     {
-        if (await context.Users.AnyAsync(u => u.Role == "admin", cancellationToken))
-            return;
-
         var configuration = services.GetRequiredService<IConfiguration>();
         var hasher = services.GetRequiredService<IPasswordHasher>();
-
         var email = (configuration["ADMIN_EMAIL"] ?? DefaultAdminEmail).Trim().ToLowerInvariant();
         var configuredPassword = configuration["ADMIN_PASSWORD"];
         var usingDefaultPassword = string.IsNullOrWhiteSpace(configuredPassword);
         var password = usingDefaultPassword ? DefaultAdminPassword : configuredPassword!;
+        var configuredAdmin = await context.Users.FirstOrDefaultAsync(u => u.Email == email && u.Role == "admin", cancellationToken);
+        if (configuredAdmin != null)
+        {
+            if (!usingDefaultPassword && !hasher.Verify(password, configuredAdmin.PasswordHash))
+            {
+                configuredAdmin.PasswordHash = hasher.Hash(password);
+                await context.SaveChangesAsync(cancellationToken);
+                logger.LogInformation("ADMIN_EMAIL hesabinin sifresi ortam ayarindan guncellendi.");
+            }
+            return;
+        }
+        if (await context.Users.AnyAsync(u => u.Role == "admin", cancellationToken)) return;
 
         if (await context.Users.AnyAsync(u => u.Email == email, cancellationToken))
         {

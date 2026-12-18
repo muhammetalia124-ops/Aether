@@ -14,6 +14,7 @@ public class UserRepository : IUserRepository
     public Task<User?> GetByEmailAsync(string email) => _context.Users.FirstOrDefaultAsync(u => u.Email == email);
     public Task<List<User>> GetAllAsync() => _context.Users.OrderByDescending(u => u.CreatedAt).ToListAsync();
     public Task AddAsync(User user) => _context.Users.AddAsync(user).AsTask();
+    public Task DeleteAsync(User user) { _context.Users.Remove(user); return Task.CompletedTask; }
 }
 
 public class CategoryRepository : ICategoryRepository
@@ -120,12 +121,14 @@ public class OrderRepository : IOrderRepository
     public Task<Order?> GetDetailAsync(Guid id) =>
         _context.Orders
             .Include(o => o.User)
+            .Include(o => o.Courier)
             .Include(o => o.Items).ThenInclude(i => i.Product).ThenInclude(p => p.Images.Where(img => img.IsCover).OrderBy(img => img.SortOrder).Take(1))
             .FirstOrDefaultAsync(o => o.Id == id);
 
     public Task<List<Order>> GetByUserAsync(Guid userId) =>
         _context.Orders
             .Include(o => o.User)
+            .Include(o => o.Courier)
             .Include(o => o.Items).ThenInclude(i => i.Product).ThenInclude(p => p.Images.Where(img => img.IsCover).OrderBy(img => img.SortOrder).Take(1))
             .Where(o => o.UserId == userId)
             .OrderByDescending(o => o.CreatedAt)
@@ -134,6 +137,7 @@ public class OrderRepository : IOrderRepository
     public Task<List<Order>> GetAllDetailedAsync() =>
         _context.Orders
             .Include(o => o.User)
+            .Include(o => o.Courier)
             .Include(o => o.Items).ThenInclude(i => i.Product).ThenInclude(p => p.Images.Where(img => img.IsCover).OrderBy(img => img.SortOrder).Take(1))
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
@@ -144,6 +148,9 @@ public class OrderRepository : IOrderRepository
                 && i.Order.UserId == userId
                 && i.Order.Status == OrderStatus.Delivered);
 
+    public Task<List<Order>> GetCourierOrdersAsync(Guid courierId) => _context.Orders.Include(o => o.User)
+        .Where(o => o.CourierId == courierId && o.Status == OrderStatus.Shipped).OrderBy(o => o.CreatedAt).ToListAsync();
+    public Task<bool> HasShippedOrdersForCourierAsync(Guid courierId) => _context.Orders.AnyAsync(o => o.CourierId == courierId && o.Status == OrderStatus.Shipped);
     public Task AddAsync(Order order) => _context.Orders.AddAsync(order).AsTask();
 }
 
@@ -156,6 +163,8 @@ public class ReviewRepository : IReviewRepository
         _context.Reviews.FirstOrDefaultAsync(r => r.UserId == userId && r.ProductId == productId);
 
     public Task AddAsync(Review review) => _context.Reviews.AddAsync(review).AsTask();
+    public Task<Review?> GetByIdAsync(Guid id) => _context.Reviews.FirstOrDefaultAsync(r => r.Id == id);
+    public Task DeleteAsync(Review review) { _context.Reviews.Remove(review); return Task.CompletedTask; }
 }
 
 public class CouponRepository : ICouponRepository
@@ -214,6 +223,8 @@ public class RefreshTokenRepository : IRefreshTokenRepository
 
     public Task DeleteAsync(string token) =>
         _context.RefreshTokens.Where(t => t.Token == token).ExecuteDeleteAsync();
+
+    public Task DeleteAllForUserAsync(Guid userId) => _context.RefreshTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync();
 
     public Task DeleteStaleAsync(Guid userId) =>
         _context.RefreshTokens

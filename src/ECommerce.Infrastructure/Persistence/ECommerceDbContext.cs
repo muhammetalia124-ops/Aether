@@ -28,6 +28,7 @@ public class ECommerceDbContext : DbContext
             e.Property(u => u.FullName).HasMaxLength(150);
             e.Property(u => u.Role).HasMaxLength(20);
             e.Property(u => u.PasswordHash).HasMaxLength(200);
+            e.Property(u => u.IsActive).HasDefaultValue(true);
         });
 
         modelBuilder.Entity<Category>(e =>
@@ -67,6 +68,10 @@ public class ECommerceDbContext : DbContext
             e.Property(o => o.TrackingCompany).HasMaxLength(100);
             e.Property(o => o.TrackingNumber).HasMaxLength(100);
             e.Property(o => o.ShippingAddress).HasMaxLength(1000);
+            e.Property(o => o.DeliveryNote).HasMaxLength(1000);
+            e.Property(o => o.ShippingName).HasMaxLength(150);
+            e.Property(o => o.ShippingPhone).HasMaxLength(20);
+            e.HasOne(o => o.Courier).WithMany().HasForeignKey(o => o.CourierId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(o => o.User)
                 .WithMany(u => u.Orders)
                 .HasForeignKey(o => o.UserId)
