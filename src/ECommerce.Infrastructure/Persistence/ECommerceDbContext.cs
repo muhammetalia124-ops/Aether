@@ -33,6 +33,7 @@ public class ECommerceDbContext : DbContext
         modelBuilder.Entity<Category>(e =>
         {
             e.Property(c => c.Name).HasMaxLength(100);
+            e.Property(c => c.ImageUrl).HasColumnType("text");
         });
 
         modelBuilder.Entity<Product>(e =>
@@ -47,7 +48,7 @@ public class ECommerceDbContext : DbContext
 
         modelBuilder.Entity<ProductImage>(e =>
         {
-            e.Property(i => i.Url).HasMaxLength(1000);
+            e.Property(i => i.Url).HasColumnType("text");
             e.HasOne(i => i.Product)
                 .WithMany(p => p.Images)
                 .HasForeignKey(i => i.ProductId)
@@ -61,6 +62,8 @@ public class ECommerceDbContext : DbContext
             e.Property(o => o.Total).HasPrecision(18, 2);
             e.Property(o => o.Status).HasMaxLength(30);
             e.Property(o => o.CouponCode).HasMaxLength(50);
+            e.Property(o => o.PaymentProvider).HasMaxLength(40);
+            e.Property(o => o.PaymentReference).HasMaxLength(200);
             e.Property(o => o.TrackingCompany).HasMaxLength(100);
             e.Property(o => o.TrackingNumber).HasMaxLength(100);
             e.Property(o => o.ShippingAddress).HasMaxLength(1000);
@@ -75,7 +78,7 @@ public class ECommerceDbContext : DbContext
             e.Property(i => i.UnitPrice).HasPrecision(18, 2);
             e.Property(i => i.LineTotal).HasPrecision(18, 2);
             e.Property(i => i.ProductName).HasMaxLength(200);
-            e.Property(i => i.ImageUrl).HasMaxLength(1000);
+            e.Property(i => i.ImageUrl).HasColumnType("text");
             e.HasOne(i => i.Order)
                 .WithMany(o => o.Items)
                 .HasForeignKey(i => i.OrderId)
@@ -107,13 +110,14 @@ public class ECommerceDbContext : DbContext
             e.Property(c => c.DiscountType).HasMaxLength(20);
             e.Property(c => c.Value).HasPrecision(18, 2);
             e.Property(c => c.MinCartTotal).HasPrecision(18, 2);
+            e.HasOne(c => c.Category).WithMany().HasForeignKey(c => c.CategoryId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Banner>(e =>
         {
             e.Property(b => b.Title).HasMaxLength(200);
             e.Property(b => b.Subtitle).HasMaxLength(500);
-            e.Property(b => b.ImageUrl).HasMaxLength(1000);
+            e.Property(b => b.ImageUrl).HasColumnType("text");
             e.Property(b => b.LinkUrl).HasMaxLength(500);
         });
 

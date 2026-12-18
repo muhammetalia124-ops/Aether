@@ -57,11 +57,13 @@ public class ProductRepository : IProductRepository
     public Task<List<Product>> GetAllAsync() =>
         _context.Products.Include(p => p.Category).Include(p => p.Images).ToListAsync();
 
+    public Task<List<Product>> GetByIdsAsync(List<Guid> ids) => _context.Products.Where(p => ids.Contains(p.Id) && p.IsActive).ToListAsync();
+
     public async Task<(List<Product> Items, int Total)> GetPagedAsync(ProductQueryDto q)
     {
         var query = _context.Products
             .Include(p => p.Category)
-            .Include(p => p.Images)
+            .Include(p => p.Images.Where(i => i.IsCover).OrderBy(i => i.SortOrder).Take(1))
             .Include(p => p.Reviews)
             .AsNoTracking()
             .AsQueryable();
@@ -118,13 +120,13 @@ public class OrderRepository : IOrderRepository
     public Task<Order?> GetDetailAsync(Guid id) =>
         _context.Orders
             .Include(o => o.User)
-            .Include(o => o.Items)
+            .Include(o => o.Items).ThenInclude(i => i.Product).ThenInclude(p => p.Images.Where(img => img.IsCover).OrderBy(img => img.SortOrder).Take(1))
             .FirstOrDefaultAsync(o => o.Id == id);
 
     public Task<List<Order>> GetByUserAsync(Guid userId) =>
         _context.Orders
             .Include(o => o.User)
-            .Include(o => o.Items)
+            .Include(o => o.Items).ThenInclude(i => i.Product).ThenInclude(p => p.Images.Where(img => img.IsCover).OrderBy(img => img.SortOrder).Take(1))
             .Where(o => o.UserId == userId)
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
@@ -132,7 +134,7 @@ public class OrderRepository : IOrderRepository
     public Task<List<Order>> GetAllDetailedAsync() =>
         _context.Orders
             .Include(o => o.User)
-            .Include(o => o.Items)
+            .Include(o => o.Items).ThenInclude(i => i.Product).ThenInclude(p => p.Images.Where(img => img.IsCover).OrderBy(img => img.SortOrder).Take(1))
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
 
@@ -162,8 +164,8 @@ public class CouponRepository : ICouponRepository
     public CouponRepository(ECommerceDbContext context) => _context = context;
 
     public Task<Coupon?> GetByIdAsync(Guid id) => _context.Coupons.FirstOrDefaultAsync(c => c.Id == id);
-    public Task<Coupon?> GetByCodeAsync(string code) => _context.Coupons.FirstOrDefaultAsync(c => c.Code == code);
-    public Task<List<Coupon>> GetAllAsync() => _context.Coupons.ToListAsync();
+    public Task<Coupon?> GetByCodeAsync(string code) => _context.Coupons.Include(c => c.Category).FirstOrDefaultAsync(c => c.Code == code);
+    public Task<List<Coupon>> GetAllAsync() => _context.Coupons.Include(c => c.Category).ToListAsync();
     public Task AddAsync(Coupon coupon) => _context.Coupons.AddAsync(coupon).AsTask();
     public Task DeleteAsync(Coupon coupon)
     {

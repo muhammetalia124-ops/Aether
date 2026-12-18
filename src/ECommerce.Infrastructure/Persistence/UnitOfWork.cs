@@ -10,6 +10,7 @@ namespace ECommerce.Infrastructure.Persistence;
 public class UnitOfWork : IUnitOfWork
 {
     private readonly ECommerceDbContext _context;
+    private readonly IPaymentService _payment;
 
     public UnitOfWork(
         ECommerceDbContext context,
@@ -20,9 +21,11 @@ public class UnitOfWork : IUnitOfWork
         IReviewRepository reviews,
         ICouponRepository coupons,
         IBannerRepository banners,
-        IRefreshTokenRepository refreshTokens)
+        IRefreshTokenRepository refreshTokens,
+        IPaymentService payment)
     {
         _context = context;
+        _payment = payment;
         Users = users;
         Categories = categories;
         Products = products;
@@ -78,8 +81,7 @@ public class UnitOfWork : IUnitOfWork
                 {
                     ProductId = product.Id,
                     ProductName = product.Name,
-                    ImageUrl = product.Images.Where(i => i.IsCover).Select(i => i.Url).FirstOrDefault()
-                        ?? product.Images.OrderBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(),
+                    ImageUrl = null,
                     UnitPrice = product.Price,
                     Quantity = line.Quantity,
                     LineTotal = lineTotal
@@ -91,14 +93,19 @@ public class UnitOfWork : IUnitOfWork
             Coupon? coupon = null;
             if (!string.IsNullOrWhiteSpace(dto.CouponCode))
             {
-                coupon = await _context.Coupons
+                coupon = await _context.Coupons.Include(c => c.Category)
                     .FirstOrDefaultAsync(c => c.Code == dto.CouponCode.Trim().ToUpperInvariant());
-                var preview = Application.Services.CouponService.Validate(coupon, subTotal);
+                var preview = Application.Services.CouponService.ValidateForItems(coupon, products,
+                    dto.Items.Select(i => new CouponItemRequestDto(i.ProductId, i.Quantity)).ToList(),
+                    subTotal, dto.CouponCode, coupon?.Category?.Name);
                 if (!preview.Valid)
                     throw new ValidationException(preview.Message);
                 discount = preview.Discount;
                 couponCode = coupon!.Code;
             }
+
+            var payment = await _payment.ChargeAsync(subTotal - discount, "TRY", userId);
+            if (!payment.Success) throw new ValidationException(payment.Message);
 
             var order = new Order
             {
@@ -108,12 +115,15 @@ public class UnitOfWork : IUnitOfWork
                 Discount = discount,
                 Total = subTotal - discount,
                 CouponCode = couponCode,
+                PaymentProvider = _payment.Provider,
+                PaymentReference = payment.Reference,
                 ShippingAddress = address,
                 Items = items
             };
             await _context.Orders.AddAsync(order);
 
             await _context.SaveChangesAsync();
+            await _context.Entry(order).Reference(o => o.User).LoadAsync();
             await transaction.CommitAsync();
             return (order, subTotal, discount, order.Total);
         }
