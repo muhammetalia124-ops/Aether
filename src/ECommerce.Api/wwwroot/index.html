@@ -58,32 +58,18 @@
           </div>
         </div>
 
-        <div id="desktop-header-actions" class="hidden md:flex items-center gap-2">
-          <button onclick="resetToShowcase()" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-            Vitrin
-          </button>
-          <button id="btn-orders" onclick="requireAuth(() => navigate('orders'))" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg>
-            Siparişlerim
-          </button>
-          <button id="btn-courier" onclick="navigate('courier')" class="hidden items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition">Teslimatlarım</button>
-          <button id="btn-admin" onclick="navigate('admin')" class="hidden items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
-            Admin
-          </button>
+        <div id="desktop-header-actions" class="flex items-center gap-2 shrink-0">
           <div id="auth-area"></div>
-          <button onclick="openCart()" class="relative flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
+          <button id="header-cart-button" onclick="openCart()" class="relative flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition" aria-label="Sepetim">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
             <span id="cart-badge" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-600 text-white text-[11px] font-bold grid place-items-center hidden">0</span>
           </button>
-        </div>
-        <div class="md:hidden flex items-center gap-2 shrink-0">
-          <button id="mobile-login-button" onclick="openAuth('login')" class="hidden h-10 px-4 rounded-xl bg-brand-600 text-white text-sm font-semibold">Giriş</button>
-          <button id="mobile-menu-toggle" onclick="toggleMobileMenu()" class="p-2 rounded-lg hover:bg-slate-100" aria-label="Menüyü aç" aria-expanded="false"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+          <button id="site-menu-toggle" onclick="toggleMobileMenu()" class="p-2 rounded-lg hover:bg-slate-100" aria-label="Menüyü aç" aria-expanded="false">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </button>
         </div>
       </div>
-      <nav id="mobile-menu" class="hidden md:hidden border-t border-slate-100 py-2 space-y-1" aria-label="Mobil menü"></nav>
+      <nav id="site-menu" class="hidden border-t border-slate-100 py-2 space-y-1" aria-label="Site menüsü"></nav>
       <div id="mobile-search-wrap" class="md:hidden pb-3">
         <div class="relative">
           <input id="search-input-mobile" type="text" placeholder="Ürün ara..."
