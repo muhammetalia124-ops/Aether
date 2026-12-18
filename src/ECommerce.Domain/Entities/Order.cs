@@ -13,6 +13,13 @@ public class Order
     public string? PaymentProvider { get; set; }
     public string? PaymentReference { get; set; }
     public string ShippingAddress { get; set; } = default!;
+    public Guid? CourierId { get; set; }
+    public User? Courier { get; set; }
+    public string? DeliveryNote { get; set; }
+    public DateTime? ShippedAt { get; set; }
+    public DateTime? DeliveredAt { get; set; }
+    public string? ShippingName { get; set; }
+    public string? ShippingPhone { get; set; }
     public string? TrackingCompany { get; set; }
     public string? TrackingNumber { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
