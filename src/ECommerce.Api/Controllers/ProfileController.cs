@@ -17,18 +17,18 @@ public class ProfileController : ControllerBase
     public ProfileController(IUserService userService) => _userService = userService;
 
     [HttpGet]
-    [Authorize]
+    [Authorize(Policy = "NotCourier")]
     public async Task<IActionResult> GetProfile() =>
         Ok(await _userService.GetProfileAsync(User.UserId()));
 
     [HttpPut]
-    [Authorize]
+    [Authorize(Policy = "NotCourier")]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
     public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileDto dto) =>
         Ok(await _userService.UpdateProfileAsync(User.UserId(), dto));
 
     [HttpPost("change-password")]
-    [Authorize]
+    [Authorize(Policy = "NotCourier")]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
     {

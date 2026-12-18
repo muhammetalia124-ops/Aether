@@ -27,6 +27,12 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Login([FromBody] LoginDto dto) =>
         Ok(await _authService.LoginAsync(dto));
 
+    [HttpPost("courier-login")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
+    public async Task<IActionResult> CourierLogin([FromBody] LoginDto dto) =>
+        Ok(await _authService.CourierLoginAsync(dto));
+
     [HttpPost("refresh")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Refresh)]

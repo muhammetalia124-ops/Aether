@@ -17,8 +17,26 @@ public class ReviewsController : ControllerBase
 
     public ReviewsController(IReviewService reviewService) => _reviewService = reviewService;
 
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = "NotCourier")]
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateReviewDto dto)
+    {
+        await _reviewService.UpdateAsync(User.UserId(), id, dto);
+        return Ok(new { message = "Yorumunuz guncellendi." });
+    }
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(Policy = "NotCourier")]
+    [EnableRateLimiting(RateLimitPolicies.UserWrite)]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        await _reviewService.DeleteAsync(User.UserId(), id, User.IsAdmin());
+        return Ok(new { message = "Yorum silindi." });
+    }
+
     [HttpPost("products/{productId:guid}")]
-    [Authorize]
+    [Authorize(Policy = "NotCourier")]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
     public async Task<IActionResult> Create(Guid productId, [FromBody] CreateReviewDto dto)
     {

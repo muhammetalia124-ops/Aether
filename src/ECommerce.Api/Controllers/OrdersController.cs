@@ -18,23 +18,23 @@ public class OrdersController : ControllerBase
     public OrdersController(IOrderService orderService) => _orderService = orderService;
 
     [HttpGet("my")]
-    [Authorize]
+    [Authorize(Policy = "NotCourier")]
     public async Task<IActionResult> GetMyOrders() =>
         Ok(await _orderService.GetMyOrdersAsync(User.UserId()));
 
     [HttpGet("{id:guid}")]
-    [Authorize]
+    [Authorize(Policy = "NotCourier")]
     public async Task<IActionResult> GetById(Guid id) =>
         Ok(await _orderService.GetByIdAsync(id, User.UserId(), User.IsAdmin()));
 
     [HttpPost("checkout")]
-    [Authorize]
+    [Authorize(Policy = "NotCourier")]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
     public async Task<IActionResult> Checkout([FromBody] CreateOrderDto dto) =>
         Ok(await _orderService.CheckoutAsync(User.UserId(), dto));
 
     [HttpPost("{id:guid}/cancel")]
-    [Authorize]
+    [Authorize(Policy = "NotCourier")]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
     public async Task<IActionResult> Cancel(Guid id)
     {
@@ -43,7 +43,7 @@ public class OrdersController : ControllerBase
     }
 
     [HttpPost("{id:guid}/return-request")]
-    [Authorize]
+    [Authorize(Policy = "NotCourier")]
     [EnableRateLimiting(RateLimitPolicies.UserWrite)]
     public async Task<IActionResult> RequestReturn(Guid id)
     {
@@ -55,6 +55,11 @@ public class OrdersController : ControllerBase
     [Authorize(Policy = "AdminOnly")]
     public async Task<IActionResult> GetAll([FromQuery] string? status) =>
         Ok(await _orderService.GetAllAsync(status));
+
+    [HttpPatch("admin/{id:guid}/ship")]
+    [Authorize(Policy = "AdminOnly")]
+    public async Task<IActionResult> Ship(Guid id, [FromBody] ShipOrderDto dto) =>
+        Ok(await _orderService.ShipAsync(id, dto));
 
     [HttpPatch("admin/{id:guid}/status")]
     [Authorize(Policy = "AdminOnly")]
