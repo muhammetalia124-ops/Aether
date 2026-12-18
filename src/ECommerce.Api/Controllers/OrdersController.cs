@@ -61,6 +61,14 @@ public class OrdersController : ControllerBase
     public async Task<IActionResult> Ship(Guid id, [FromBody] ShipOrderDto dto) =>
         Ok(await _orderService.ShipAsync(id, dto));
 
+    [HttpDelete("admin/{id:guid}")]
+    [Authorize(Policy = "AdminOnly")]
+    public async Task<IActionResult> DeleteCancelled(Guid id)
+    {
+        await _orderService.DeleteCancelledAsync(id);
+        return Ok(new { message = "İptal edilmiş sipariş silindi." });
+    }
+
     [HttpPatch("admin/{id:guid}/status")]
     [Authorize(Policy = "AdminOnly")]
     public async Task<IActionResult> UpdateStatus(Guid id, [FromBody] UpdateOrderStatusDto dto) =>
