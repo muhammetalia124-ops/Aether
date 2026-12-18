@@ -41,7 +41,7 @@ public class ProductService : IProductService
             reviews.Count == 0 ? 0 : Math.Round(reviews.Average(r => r.Rating), 1),
             reviews.Count,
             product.Images.OrderBy(i => i.SortOrder).Select(i => new ProductImageDto(i.Id, i.Url, i.IsCover, i.SortOrder)).ToList(),
-            reviews.Select(r => new ReviewDto(r.Id, r.ProductId, r.UserId, r.User.FullName, r.Rating, r.Comment, r.CreatedAt)).ToList());
+            reviews.Select(r => new ReviewDto(r.Id, r.ProductId, r.UserId, r.User.FullName, r.Rating, r.Comment, r.CreatedAt, r.UpdatedAt)).ToList());
     }
 
     public async Task<ProductDto> CreateAsync(CreateProductDto dto) => await SaveProductAsync(dto);

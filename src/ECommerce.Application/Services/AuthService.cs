@@ -58,13 +58,28 @@ public class AuthService : IAuthService
             throw TooManyRequestsException.Locked(remaining);
 
         var user = await _uow.Users.GetByEmailAsync(email);
-        if (user == null || !_hasher.Verify(dto.Password, user.PasswordHash))
+        if (user == null || user.Role == "courier" || !user.IsActive || !_hasher.Verify(dto.Password, user.PasswordHash))
         {
             if (_attempts.RegisterFailure(key))
                 throw TooManyRequestsException.Locked(_attempts.GetRemainingLock(key) ?? TimeSpan.FromMinutes(15));
             throw new UnauthorizedException("E-posta veya sifre hatali.");
         }
 
+        _attempts.Reset(key);
+        return await BuildAuthResponseAsync(user);
+    }
+
+    public async Task<AuthResponseDto> CourierLoginAsync(LoginDto dto)
+    {
+        var email = (dto.Email ?? string.Empty).Trim().ToLowerInvariant();
+        var key = $"login:{email}";
+        if (_attempts.GetRemainingLock(key) is { } remaining) throw TooManyRequestsException.Locked(remaining);
+        var user = await _uow.Users.GetByEmailAsync(email);
+        if (user == null || user.Role != "courier" || !user.IsActive || !_hasher.Verify(dto.Password, user.PasswordHash))
+        {
+            if (_attempts.RegisterFailure(key)) throw TooManyRequestsException.Locked(_attempts.GetRemainingLock(key) ?? TimeSpan.FromMinutes(15));
+            throw new UnauthorizedException("E-posta veya sifre hatali.");
+        }
         _attempts.Reset(key);
         return await BuildAuthResponseAsync(user);
     }
@@ -78,6 +93,8 @@ public class AuthService : IAuthService
         if (token == null)
             throw new UnauthorizedException("Oturum suresi dolmus, tekrar giris yapin.");
 
+        if (!token.User.IsActive || token.User.Role == "courier" || (token.User.Role != "customer" && token.User.Role != "admin"))
+            throw new UnauthorizedException("Oturum suresi dolmus, tekrar giris yapin.");
         return await BuildAuthResponseAsync(token.User);
     }
 

@@ -25,7 +25,7 @@ public class AdminService : IAdminService
             products.Count(p => p.Stock < 5 && p.IsActive),
             orders.Count,
             orders.Count(o => o.Status == OrderStatus.Preparing),
-            users.Count,
+            users.Count(u => u.Role != "courier"),
             deliveredOrShipped.Sum(o => o.Total),
             products.Where(p => p.Stock < 5 && p.IsActive)
                 .OrderBy(p => p.Stock)
