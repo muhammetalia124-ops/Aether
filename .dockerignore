@@ -1,0 +1,7 @@
+.env
+.git
+**/bin/
+**/obj/
+.vs/
+README.md
+FRONTEND_DEGISTIRME.txt
