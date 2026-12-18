@@ -102,6 +102,17 @@ public class OrderService : IOrderService
         return Map(order);
     }
 
+    public async Task DeleteCancelledAsync(Guid orderId)
+    {
+        var order = await _uow.Orders.GetDetailAsync(orderId)
+            ?? throw new NotFoundException("Sipariş bulunamadı.");
+        if (order.Status != OrderStatus.Cancelled)
+            throw new ValidationException("Yalnızca iptal edilmiş siparişler silinebilir.");
+
+        await _uow.Orders.DeleteAsync(order);
+        await _uow.SaveChangesAsync();
+    }
+
     public async Task CancelAsync(Guid orderId, Guid userId)
     {
         var order = await _uow.Orders.GetDetailAsync(orderId)
