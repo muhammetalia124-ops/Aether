@@ -18,12 +18,28 @@ function toast(message, type = 'success') {
 }
 
 function coverUrl(product) {
-  const cover = product.images?.find(i => i.isCover);
-  return cover?.url || product.images?.[0]?.url || 'https://via.placeholder.com/400x400/f1f5f9/94a3b8?text=%C3%9Cr%C3%BCn';
+  const images = Array.isArray(product?.images) ? product.images : [];
+  const cover = images.find(i => i?.isCover);
+  return cover?.url || images[0]?.url || 'https://via.placeholder.com/400x400/f1f5f9/94a3b8?text=%C3%9Cr%C3%BCn';
+}
+
+function resizeImageFile(file, maxEdge = 1000, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Görsel okunamadı.'));
+    reader.onload = () => { const img = new Image(); img.onerror = () => reject(new Error('Görsel açılamadı.')); img.onload = () => {
+      const scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas'); canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL('image/jpeg', quality);
+      if (data.length * 0.75 > 1.5 * 1024 * 1024) return reject(new Error('Görsel çok büyük.'));
+      resolve(data);
+    }; img.src = reader.result; }; reader.readAsDataURL(file);
+  });
 }
 
 // ---------- cart state (localStorage per guest/user) ----------
-let cart = JSON.parse(localStorage.getItem('cart') || '[]');
+let cart = JSON.parse(localStorage.getItem('cart') || '[]').map(({ imageUrl, ...item }) => item);
 let appliedCoupon = JSON.parse(localStorage.getItem('appliedCoupon') || 'null');
 
 function saveCart() {
@@ -47,8 +63,9 @@ function addToCart(product, qty = 1) {
   const existing = cart.find(i => i.productId === product.id);
   const newQty = Math.min((existing?.quantity || 0) + qty, product.stock);
   if (existing) existing.quantity = newQty;
-  else cart.push({ productId: product.id, name: product.name, price: product.price, quantity: newQty, imageUrl: coverUrl(product), stock: product.stock });
+  else cart.push({ productId: product.id, name: product.name, price: product.price, quantity: newQty, stock: product.stock });
   saveCart();
+  if (appliedCoupon?.code) refreshAppliedCoupon().then(renderCart);
   toast(`"${product.name}" sepete eklendi.`);
   renderCart();
 }
@@ -57,6 +74,7 @@ function removeFromCart(productId) {
   cart = cart.filter(i => i.productId !== productId);
   if (cart.length === 0) appliedCoupon = null;
   saveCart();
+  if (appliedCoupon?.code) refreshAppliedCoupon().then(renderCart);
   renderCart();
 }
 
@@ -65,6 +83,7 @@ function setCartQty(productId, qty) {
   if (!item) return;
   item.quantity = Math.max(1, Math.min(qty, item.stock));
   saveCart();
+  if (appliedCoupon?.code) refreshAppliedCoupon().then(renderCart);
   renderCart();
 }
 
@@ -186,6 +205,8 @@ function renderAuthArea() {
   const area = document.getElementById('auth-area');
   const user = API.getUser();
   document.getElementById('btn-admin').classList.toggle('hidden', !(user && API.isAdmin()));
+  const mobileAdmin = document.getElementById('mobile-admin-link'); if (mobileAdmin) mobileAdmin.classList.toggle('hidden', !(user && API.isAdmin()));
+  const mobileAuth = document.getElementById('mobile-auth-link'); if (mobileAuth) { mobileAuth.textContent = user ? 'Çıkış Yap' : 'Giriş Yap'; mobileAuth.onclick = () => { document.getElementById('mobile-menu').classList.add('hidden'); user ? logout() : openAuth('login'); }; }
   if (user) {
     area.innerHTML = `
       <div class="relative">
@@ -230,7 +251,7 @@ async function applyCoupon() {
   const code = document.getElementById('coupon-input')?.value?.trim();
   if (!code) { toast('Kupon kodu girin.', 'error'); return; }
   try {
-    const result = await API.post('/coupons/validate', { code, cartTotal: cartSubtotal() });
+    const result = await API.post('/coupons/validate', { code, cartTotal: cartSubtotal(), items: cart.map(i => ({ productId: i.productId, quantity: i.quantity })) });
     if (result.valid) {
       appliedCoupon = result;
       toast(result.message);
@@ -241,6 +262,19 @@ async function applyCoupon() {
     saveCart();
     renderCart();
   } catch (err) { toast(err.message, 'error'); }
+}
+
+async function refreshAppliedCoupon() {
+  if (!appliedCoupon?.code || cart.length === 0) return;
+  try {
+    const result = await API.post('/coupons/validate', {
+      code: appliedCoupon.code,
+      cartTotal: cartSubtotal(),
+      items: cart.map(i => ({ productId: i.productId, quantity: i.quantity }))
+    });
+    appliedCoupon = result.valid ? result : null;
+    saveCart();
+  } catch { appliedCoupon = null; saveCart(); }
 }
 
 function renderCart() {
@@ -260,7 +294,7 @@ function renderCart() {
 
   itemsEl.innerHTML = cart.map(i => `
     <div class="flex gap-3 items-center bg-slate-50 rounded-xl p-3">
-      <img src="${esc(i.imageUrl)}" alt="${esc(i.name)}" class="w-16 h-16 rounded-lg object-cover bg-white" onerror="this.src='https://via.placeholder.com/100x100/f1f5f9/94a3b8?text=%C3%9Cr%C3%BCn'" />
+      <img id="cart-image-${i.productId}" src="https://via.placeholder.com/100x100/f1f5f9/94a3b8?text=%C3%9Cr%C3%BCn" alt="${esc(i.name)}" class="w-16 h-16 rounded-lg object-cover bg-white" />
       <div class="flex-1 min-w-0">
         <p class="text-sm font-semibold text-slate-800 truncate">${esc(i.name)}</p>
         <p class="text-xs text-slate-500 mt-0.5">${money(i.price)} × ${i.quantity}</p>
@@ -275,6 +309,13 @@ function renderCart() {
       </div>
       <div class="text-sm font-bold text-slate-900 whitespace-nowrap">${money(i.price * i.quantity)}</div>
     </div>`).join('');
+
+  // Sepet görselleri localStorage'a yazılmaz; gerektiğinde ürün kimliğinden yüklenir.
+  cart.forEach(item => API.get(`/products/${item.productId}`).then(product => {
+    const image = document.getElementById(`cart-image-${item.productId}`);
+    const url = coverUrl(product);
+    if (image && url) image.src = url;
+  }).catch(() => {}));
 
   const subtotal = cartSubtotal();
   const discount = appliedCoupon?.valid ? appliedCoupon.discount : 0;
@@ -299,6 +340,7 @@ function renderCart() {
 async function goCheckout() {
   closeCart();
   if (!API.getUser()) { openAuth('login', goCheckout); return; }
+  if (appliedCoupon?.code) await refreshAppliedCoupon();
   navigate('checkout');
 }
 
@@ -307,7 +349,17 @@ let currentView = 'home';
 let currentPage = 1;
 let currentFilters = { categoryId: null, minPrice: null, maxPrice: null, inStock: false, sort: 'default', search: '' };
 
-function navigate(view, params = {}) {
+function resetToShowcase() {
+  currentFilters = { categoryId: null, minPrice: null, maxPrice: null, inStock: false, sort: 'default', search: '' };
+  currentPage = 1;
+  ['search-input', 'search-input-mobile'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.getElementById('mobile-filter-panel')?.classList.add('hidden');
+  document.getElementById('mobile-menu')?.classList.add('hidden');
+  navigate('home'); window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function navigate(view, params = {}, productId = null) {
+  if (productId) window.__productId = productId;
   currentView = view;
   Object.assign(currentFilters, params.filters || {});
   currentPage = params.page || 1;
@@ -369,10 +421,11 @@ async function renderHome(app) {
   app.innerHTML = `
     <div class="fade-in">
       ${bannerHtml}
-      <div class="flex flex-col lg:flex-row gap-6">
+      <div class="grid lg:grid-cols-[250px_minmax(0,1fr)] gap-6 min-w-0">
         <!-- Filters sidebar -->
-        <aside class="lg:w-64 shrink-0">
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 lg:sticky lg:top-24">
+        <aside class="min-w-0">
+          <button onclick="document.getElementById('mobile-filter-panel').classList.toggle('hidden')" class="lg:hidden w-full mb-3 h-11 rounded-xl border border-slate-300 bg-white font-semibold text-sm">Filtrele <span id="active-filter-count" class="ml-1 text-brand-600"></span></button>
+          <div id="mobile-filter-panel" class="hidden lg:block bg-white rounded-2xl border border-slate-200 p-5 lg:sticky lg:top-24">
             <h3 class="font-bold text-slate-900 mb-3">Kategoriler</h3>
             <div id="cat-filters" class="flex lg:flex-col flex-wrap gap-2 mb-5">
               <button onclick="setCategory(null)" data-cat="" class="cat-btn text-left px-3 py-2 rounded-xl text-sm font-medium transition bg-brand-50 text-brand-700">Tüm Ürünler</button>
@@ -395,7 +448,7 @@ async function renderHome(app) {
               <option value="price-desc" ${currentFilters.sort === 'price-desc' ? 'selected' : ''}>Fiyat: Azalan</option>
               <option value="newest" ${currentFilters.sort === 'newest' ? 'selected' : ''}>En Yeniler</option>
             </select>
-            <button onclick="applyFilters()" class="w-full mt-4 h-10 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition">Uygula</button>
+            <div class="flex gap-2 mt-4"><button onclick="applyFilters()" class="flex-1 h-10 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition">Uygula</button><button onclick="clearFilters()" class="h-10 px-3 rounded-xl border text-sm">Temizle</button></div>
           </div>
         </aside>
 
@@ -405,13 +458,15 @@ async function renderHome(app) {
             <h2 id="products-title" class="text-xl font-bold text-slate-900">Ürünler</h2>
             <span id="products-count" class="text-sm text-slate-500"></span>
           </div>
-          <div id="product-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+          <div id="product-grid" class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 min-w-0"></div>
           <div id="pagination" class="flex justify-center gap-2 mt-8"></div>
         </section>
       </div>
     </div>`;
 
   if (currentFilters.categoryId) highlightCategory(currentFilters.categoryId);
+  const filterCount = [currentFilters.categoryId, currentFilters.minPrice, currentFilters.maxPrice, currentFilters.inStock, currentFilters.sort !== 'default', currentFilters.search].filter(Boolean).length;
+  const badge = document.getElementById('active-filter-count'); if (badge) badge.textContent = filterCount ? `(${filterCount})` : '';
   await loadProducts();
 }
 
@@ -424,10 +479,18 @@ function highlightCategory(catId) {
   });
 }
 
+function updateActiveFilterCount() {
+  const count = [currentFilters.categoryId, currentFilters.minPrice, currentFilters.maxPrice, currentFilters.inStock, currentFilters.sort !== 'default', currentFilters.search].filter(Boolean).length;
+  const badge = document.getElementById('active-filter-count'); if (badge) badge.textContent = count ? `(${count})` : '';
+}
+
+function clearFilters() { currentFilters = { categoryId: null, minPrice: null, maxPrice: null, inStock: false, sort: 'default', search: '' }; currentPage = 1; ['search-input', 'search-input-mobile'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); renderHome(document.getElementById('app')); }
+
 function setCategory(catId) {
   currentFilters.categoryId = catId;
   currentPage = 1;
   highlightCategory(catId || '');
+  updateActiveFilterCount();
   loadProducts();
 }
 
@@ -437,6 +500,8 @@ function applyFilters() {
   currentFilters.inStock = document.getElementById('in-stock').checked;
   currentFilters.sort = document.getElementById('sort-select').value;
   currentPage = 1;
+  updateActiveFilterCount();
+  document.getElementById('mobile-filter-panel')?.classList.add('hidden');
   loadProducts();
 }
 
@@ -447,7 +512,7 @@ function productCard(p) {
       ${p.averageRating} <span class="text-slate-400">(${p.reviewCount})</span>
     </div>` : '';
   return `
-    <article class="card-hover bg-white rounded-2xl border border-slate-200 overflow-hidden cursor-pointer" onclick="navigate('product', {page: 1}, '${p.id}')">
+    <article class="card-hover min-w-0 bg-white rounded-2xl border border-slate-200 overflow-hidden cursor-pointer" onclick="navigate('product', {page: 1}, '${p.id}')">
       <div class="relative aspect-square bg-slate-100">
         <img src="${esc(coverUrl(p))}" alt="${esc(p.name)}" loading="lazy" class="w-full h-full object-cover" onerror="this.src='https://via.placeholder.com/400x400/f1f5f9/94a3b8?text=%C3%9Cr%C3%BCn'" />
         ${p.isFeatured ? '<span class="absolute top-2 left-2 px-2 py-1 rounded-lg bg-amber-100 text-amber-700 text-[11px] font-bold">Öne Çıkan</span>' : ''}
@@ -456,12 +521,12 @@ function productCard(p) {
       </div>
       <div class="p-3.5">
         <p class="text-[11px] font-medium text-brand-600 uppercase tracking-wide">${esc(p.categoryName)}</p>
-        <h3 class="mt-1 text-sm font-semibold text-slate-800 line-clamp-2 leading-snug min-h-[2.5rem]">${esc(p.name)}</h3>
+        <h3 class="mt-1 text-sm font-semibold text-slate-800 line-clamp-2 break-words leading-snug min-h-[2.5rem]">${esc(p.name)}</h3>
         <div class="mt-1.5">${rating}</div>
-        <div class="mt-2 flex items-center justify-between">
-          <span class="text-lg font-extrabold text-slate-900">${money(p.price)}</span>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <span class="text-lg font-extrabold text-slate-900 truncate">${money(p.price)}</span>
           <button onclick="event.stopPropagation();addToCartById('${p.id}')" ${p.stock === 0 ? 'disabled' : ''}
-            class="w-9 h-9 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 text-white grid place-items-center transition">
+            class="w-9 h-9 shrink-0 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 text-white grid place-items-center transition">
             <svg class="w-4.5 h-4.5 w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
           </button>
         </div>
@@ -530,7 +595,10 @@ let selectedImage = 0;
 async function renderProductDetail(app) {
   const id = window.__productId;
   app.innerHTML = `<div class="fade-in"><div class="h-96 rounded-2xl skeleton mb-6"></div></div>`;
-  const p = await API.get(`/products/${id}`);
+  let p; try { p = await API.get(`/products/${id}`); } catch { p = null; }
+  if (!p || !p.id) { detailProduct = null; app.innerHTML = `<div class="text-center py-24"><h2 class="text-xl font-bold mb-3">Ürün bulunamadı</h2><button onclick="resetToShowcase()" class="px-5 py-2 rounded-xl bg-brand-600 text-white">Vitrine Dön</button></div>`; return; }
+  const images = Array.isArray(p?.images) ? p.images : [];
+  p.images = images;
   detailProduct = p;
   selectedImage = 0;
 
@@ -539,16 +607,16 @@ async function renderProductDetail(app) {
 
   app.innerHTML = `
     <div class="fade-in">
-      <button onclick="navigate('home')" class="flex items-center gap-1.5 text-sm text-slate-500 hover:text-brand-600 mb-4 transition">
+      <button onclick="resetToShowcase()" class="flex items-center gap-1.5 text-sm text-slate-500 hover:text-brand-600 mb-4 transition">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg> Vitrine Dön
       </button>
       <div class="grid md:grid-cols-2 gap-8">
         <div>
           <div class="aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
-            <img id="detail-main-img" src="${esc(p.images[selectedImage]?.url)}" alt="${esc(p.name)}" class="w-full h-full object-cover" onerror="this.src='https://via.placeholder.com/600x600/f1f5f9/94a3b8?text=%C3%9Cr%C3%BCn'" />
+            <img id="detail-main-img" src="${esc(images[selectedImage]?.url || 'https://via.placeholder.com/600x600/f1f5f9/94a3b8?text=%C3%9Cr%C3%BCn')}" alt="${esc(p.name)}" class="w-full h-full object-cover" onerror="this.src='https://via.placeholder.com/600x600/f1f5f9/94a3b8?text=%C3%9Cr%C3%BCn'" />
           </div>
           ${p.images.length > 1 ? `<div class="flex gap-2 mt-3 overflow-x-auto pb-1">
-            ${p.images.map((img, i) => `<img onclick="selectImage(${i})" data-idx="${i}" class="img-thumb w-20 h-20 rounded-xl object-cover cursor-pointer border-2 transition ${i === 0 ? 'border-brand-600' : 'border-transparent opacity-70 hover:opacity-100'}" src="${esc(img.url)}" />`).join('')}
+            ${p.images.map((img, i) => `<img onclick="selectImage(${i})" data-idx="${i}" class="img-thumb w-20 h-20 rounded-xl object-cover cursor-pointer border-2 transition ${i === 0 ? 'border-brand-600' : 'border-transparent opacity-70 hover:opacity-100'}" src="${esc(img?.url || 'https://via.placeholder.com/100x100')}" />`).join('')}
           </div>` : ''}
         </div>
         <div>
@@ -584,8 +652,8 @@ async function renderProductDetail(app) {
         <h2 class="text-lg font-bold text-slate-900 mb-4">Değerlendirmeler (${p.reviewCount})</h2>
         <div id="review-form-area"></div>
         <div id="review-list" class="space-y-4">
-          ${p.reviews.length === 0 ? '<p class="text-sm text-slate-500">Henüz yorum yok. Bu ürünü satın alıp teslim aldıysanız ilk yorumu yazabilirsiniz.</p>'
-            : p.reviews.map(r => `
+          ${(p.reviews || []).length === 0 ? '<p class="text-sm text-slate-500">Henüz yorum yok. Bu ürünü satın alıp teslim aldıysanız ilk yorumu yazabilirsiniz.</p>'
+            : (p.reviews || []).map(r => `
               <div class="border border-slate-100 rounded-xl p-4">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
@@ -607,7 +675,7 @@ async function renderProductDetail(app) {
 function selectImage(i) {
   selectedImage = i;
   const img = document.getElementById('detail-main-img');
-  if (img && detailProduct) img.src = detailProduct.images[i].url;
+  if (img) { const url = detailProduct?.images?.[i]?.url; if (url) img.src = url; }
   document.querySelectorAll('.img-thumb').forEach(t => {
     const active = Number(t.dataset.idx) === i;
     t.classList.toggle('border-brand-600', active);
@@ -662,6 +730,7 @@ function buyNow() {
 async function renderCheckout(app) {
   if (cart.length === 0) { navigate('home'); return; }
   const user = API.getUser();
+  let paymentMode = 'test'; try { paymentMode = (await API.get('/payment/mode')).mode || 'test'; } catch { }
 
   app.innerHTML = `
     <div class="fade-in max-w-2xl mx-auto">
@@ -680,7 +749,7 @@ async function renderCheckout(app) {
           ${appliedCoupon?.valid ? `<div class="flex justify-between text-sm text-emerald-600"><span>Kupon (${esc(appliedCoupon.code)})</span><span class="font-semibold">−${money(appliedCoupon.discount)}</span></div>` : ''}
           <div class="flex justify-between text-base font-extrabold text-slate-900 pt-1"><span>Toplam</span><span>${money(cartSubtotal() - (appliedCoupon?.valid ? appliedCoupon.discount : 0))}</span></div>
         </div>
-        <p class="mt-3 text-xs text-slate-400">🔒 Ödeme simülasyonudur — sipariş "Hazırlanıyor" durumunda oluşturulur.</p>
+        <p class="mt-3 text-xs text-slate-400">🔒 Güvenli ödeme adımı. ${paymentMode === 'test' ? '<span class="ml-1 rounded bg-amber-100 text-amber-800 px-2 py-0.5">Test modu</span>' : ''}</p>
       </div>
       <button id="place-order-btn" onclick="placeOrder()" class="w-full h-12 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold transition">Siparişi Onayla</button>
     </div>`;
@@ -701,7 +770,7 @@ async function placeOrder() {
     cart = [];
     appliedCoupon = null;
     saveCart();
-    toast('Siparişiniz alındı! 🎉');
+    toast(order.paymentProvider === 'test' ? 'Ödeme Testi Başarılı' : 'Ödeme başarılı');
     navigate('orders');
   } catch (err) {
     toast(err.message, 'error');
@@ -1049,7 +1118,7 @@ function openProductForm(id = null) {
             </div>
           </div>
           <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Fotoğraflar (URL)</label>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Ürün Fotoğrafları</label>
             <div id="img-rows" class="space-y-2"></div>
             <button type="button" onclick="addImageRow()" class="mt-2 h-9 px-4 rounded-lg border border-dashed border-slate-400 text-slate-600 text-sm font-medium hover:bg-slate-50">+ Fotoğraf Ekle</button>
             <p class="text-xs text-slate-500 mt-1">Kapak olarak seçilen fotoğraf vitrinde gösterilir.</p>
@@ -1063,21 +1132,23 @@ function openProductForm(id = null) {
       </div>`;
     document.body.appendChild(modal);
 
-    const rows = product?.images || [];
+    const rows = Array.isArray(product?.images) ? product.images : [];
     rows.forEach(img => addImageRow(img.url, img.isCover));
     if (rows.length === 0) addImageRow('', true);
 
     modal.querySelector('#product-form').onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const images = [...modal.querySelectorAll('.img-row')].map((row, idx) => ({
-        url: row.querySelector('.img-url').value.trim(),
-        isCover: row.querySelector('.img-cover').checked,
-        sortOrder: idx
-      })).filter(i => i.url);
+      const images = [];
+      for (const [idx, row] of [...modal.querySelectorAll('.img-row')].entries()) {
+        let url = row.querySelector('.img-url').value.trim();
+        const file = row.querySelector('.img-file').files[0];
+        if (file) { try { url = await resizeImageFile(file); } catch (err) { toast(err.message, 'error'); return; } }
+        if (url) images.push({ url, isCover: row.querySelector('.img-cover').checked, sortOrder: idx });
+      }
       if (images.length === 0) {
         const err = modal.querySelector('#product-form-error');
-        err.textContent = 'En az bir fotoğraf URL\'si girin.';
+        err.textContent = 'En az bir fotoğraf seçin.';
         err.classList.remove('hidden');
         return;
       }
@@ -1113,12 +1184,25 @@ function openProductForm(id = null) {
 function addImageRow(url = '', isCover = false) {
   const rows = document.getElementById('img-rows');
   const div = document.createElement('div');
-  div.className = 'img-row flex items-center gap-2';
+  div.className = 'img-row flex items-center gap-2 flex-wrap';
   div.innerHTML = `
-    <input type="text" placeholder="https://.../foto.jpg" value="${esc(url)}" class="img-url flex-1 h-10 px-3 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-500" />
+    <div class="flex-1 min-w-0"><input type="file" accept="image/*" multiple class="img-file w-full text-sm" />
+    <input type="hidden" class="img-url" value="${esc(url)}" />
+    <img class="img-preview ${url ? '' : 'hidden'} mt-2 w-20 h-20 object-cover rounded-lg" src="${esc(url)}" /></div>
     <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 whitespace-nowrap cursor-pointer"><input type="radio" name="cover-select" class="img-cover accent-brand-600" ${isCover ? 'checked' : ''} /> Kapak</label>
     <button type="button" onclick="this.closest('.img-row').remove()" class="w-9 h-9 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 text-sm font-bold">✕</button>`;
   rows.appendChild(div);
+  div.querySelector('.img-file').addEventListener('change', async e => {
+    const files = [...e.target.files]; if (!files.length) return;
+    for (const [index, file] of files.entries()) {
+      try {
+        const data = await resizeImageFile(file);
+        const target = index === 0 ? div : (addImageRow(), rows.lastElementChild);
+        target.querySelector('.img-url').value = data;
+        const preview = target.querySelector('.img-preview'); preview.src = data; preview.classList.remove('hidden');
+      } catch (err) { toast(err.message, 'error'); }
+    }
+  });
 }
 
 async function deleteProduct(id) {
@@ -1213,6 +1297,7 @@ async function adminCoupons(el) {
             <span class="px-2 py-1 rounded-lg text-[11px] font-bold ${c.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${c.isActive ? 'Aktif' : 'Pasif'}</span>
           </div>
           <p class="mt-2 text-sm text-slate-700 font-semibold">${c.discountType === 'Percentage' ? `%${c.value} indirim` : `${money(c.value)} indirim`}</p>
+          <p class="text-xs text-slate-500 mt-1">Kategori: ${esc(c.categoryName || 'Tüm sepet')}</p>
           <p class="text-xs text-slate-500 mt-1">Min. sepet: ${money(c.minCartTotal)}</p>
           <p class="text-xs text-slate-500">${c.expiresAt ? `Son gün: ${new Date(c.expiresAt).toLocaleDateString('tr-TR')}` : 'Süresiz'}</p>
           <div class="flex gap-2 mt-4">
@@ -1225,8 +1310,9 @@ async function adminCoupons(el) {
   window.__adminCoupons = coupons;
 }
 
-function openCouponForm(id = null) {
+async function openCouponForm(id = null) {
   const c = id ? (window.__adminCoupons || []).find(x => x.id === id) : null;
+  const categories = await API.get("/categories");
   const modal = document.createElement('div');
   modal.id = 'coupon-modal';
   modal.className = 'fixed inset-0 z-[60] modal-bg flex items-center justify-center p-4';
@@ -1255,7 +1341,11 @@ function openCouponForm(id = null) {
           </div>
         </div>
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">Minimum Sepet Tutarı (TL)</label>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Kategori (opsiyonel)</label>
+          <select name="categoryId" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm"><option value="">Tüm sepet</option>${categories.map(x => `<option value="${x.id}" ${c?.categoryId === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Minimum Sepet / Kategori Tutarı (TL)</label>
           <input name="minCartTotal" type="number" step="0.01" min="0" value="${c?.minCartTotal ?? 0}" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-500" />
         </div>
         <div>
@@ -1274,7 +1364,7 @@ function openCouponForm(id = null) {
     const payload = {
       code: fd.get('code'), discountType: fd.get('discountType'),
       value: parseFloat(fd.get('value')), minCartTotal: parseFloat(fd.get('minCartTotal') || 0),
-      expiresAt: fd.get('expiresAt') || null, isActive: fd.get('isActive') === 'on'
+      expiresAt: fd.get('expiresAt') || null, isActive: fd.get('isActive') === 'on', categoryId: fd.get('categoryId') || null
     };
     try {
       if (c) { await API.put(`/coupons/admin/${c.id}`, payload); toast('Kupon güncellendi.'); }
@@ -1359,8 +1449,10 @@ function openBannerForm(id = null) {
           <input name="subtitle" value="${esc(b?.subtitle || '')}" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-500" />
         </div>
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">Görsel URL *</label>
-          <input name="imageUrl" required value="${esc(b?.imageUrl || '')}" placeholder="https://..." class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-500" />
+          <label class="block text-sm font-medium text-slate-700 mb-1">Görsel *</label>
+          <input name="imageFile" type="file" accept="image/*" class="w-full text-sm" />
+          <input name="imageUrl" type="hidden" value="${esc(b?.imageUrl || '')}" />
+          <img id="banner-preview" src="${esc(b?.imageUrl || '')}" class="${b?.imageUrl ? '' : 'hidden'} mt-2 w-full h-28 object-cover rounded-lg" />
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">Bağlantı (isteğe bağlı)</label>
@@ -1378,12 +1470,17 @@ function openBannerForm(id = null) {
       </form>
     </div>`;
   document.body.appendChild(modal);
+  modal.querySelector('[name=imageFile]').addEventListener('change', async e => { const file = e.target.files[0]; if (!file) return; try { const data = await resizeImageFile(file); const preview = modal.querySelector('#banner-preview'); preview.src = data; preview.classList.remove('hidden'); } catch (err) { e.target.value = ''; toast(err.message, 'error'); } });
   modal.querySelector('#banner-form').onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const imageFile = modal.querySelector('[name=imageFile]').files[0];
+    let imageUrl = fd.get('imageUrl');
+    if (imageFile) { try { imageUrl = await resizeImageFile(imageFile); } catch (err) { toast(err.message, 'error'); return; } }
+    if (!imageUrl) { toast('Lütfen bir görsel seçin.', 'error'); return; }
     const payload = {
       title: fd.get('title'), subtitle: fd.get('subtitle') || null,
-      imageUrl: fd.get('imageUrl'), linkUrl: fd.get('linkUrl') || null,
+      imageUrl, linkUrl: fd.get('linkUrl') || null,
       sortOrder: parseInt(fd.get('sortOrder') || 0), isActive: fd.get('isActive') === 'on'
     };
     try {
@@ -1429,23 +1526,28 @@ async function adminCategories(el) {
         <h3 class="font-bold text-slate-900 mb-4">Kategoriler</h3>
         <div class="space-y-2">
           ${cats.map(c => `<div class="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3">
-            <span class="font-semibold text-slate-800">${esc(c.name)} <span class="text-xs text-slate-400 font-normal">(${c.productCount} ürün)</span></span>
+            <div class="flex items-center gap-3 min-w-0">${c.imageUrl ? `<img src="${esc(c.imageUrl)}" class="w-10 h-10 rounded-lg object-cover" />` : ''}<span class="font-semibold text-slate-800">${esc(c.name)} <span class="text-xs text-slate-400 font-normal">(${c.productCount} ürün)</span></span></div>
             <button onclick="deleteCategory('${c.id}')" class="text-red-500 hover:text-red-700 text-sm font-semibold">Sil</button>
           </div>`).join('') || '<p class="text-sm text-slate-500">Kategori yok.</p>'}
         </div>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200 p-5">
         <h3 class="font-bold text-slate-900 mb-4">Yeni Kategori</h3>
-        <form id="cat-form" class="flex gap-2">
-          <input name="name" required placeholder="Kategori adı" class="flex-1 h-11 px-3 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-500" />
-          <button type="submit" class="h-11 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm">Ekle</button>
+        <form id="cat-form" class="space-y-3">
+          <input name="name" required placeholder="Kategori adı" class="w-full h-11 px-3 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-brand-500" />
+          <label class="block text-sm text-slate-600">Kategori görseli (isteğe bağlı)<input name="imageFile" type="file" accept="image/*" class="block w-full mt-1 text-sm" /></label>
+          <img id="cat-preview" class="hidden w-20 h-20 object-cover rounded-lg" />
+          <button type="submit" class="w-full h-11 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm">Ekle</button>
         </form>
       </div>
     </div>`;
+  el.querySelector('[name=imageFile]').addEventListener('change', async e => { const file = e.target.files[0]; if (!file) return; try { const data = await resizeImageFile(file); const preview = el.querySelector('#cat-preview'); preview.src = data; preview.classList.remove('hidden'); } catch (err) { e.target.value = ''; toast(err.message, 'error'); } });
   el.querySelector('#cat-form').onsubmit = async (e) => {
     e.preventDefault();
     try {
-      await API.post('/categories', { name: new FormData(e.target).get('name') });
+      const fd = new FormData(e.target); const file = fd.get('imageFile');
+      const imageUrl = file && file.size ? await resizeImageFile(file) : null;
+      await API.post('/categories', { name: fd.get('name'), imageUrl });
       toast('Kategori eklendi.');
       loadAdminTab();
     } catch (err) { toast(err.message, 'error'); }
@@ -1473,6 +1575,7 @@ searchInputs.forEach(id => {
       searchTimer = setTimeout(() => {
         currentFilters.search = input.value;
         currentPage = 1;
+        updateActiveFilterCount();
         if (currentView !== 'home') { navigate('home'); }
         else loadProducts();
         searchInputs.forEach(other => { const o = document.getElementById(other); if (o && other !== id) o.value = input.value; });
