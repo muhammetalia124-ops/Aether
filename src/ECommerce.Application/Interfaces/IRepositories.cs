@@ -9,6 +9,7 @@ public interface IUserRepository
     Task<User?> GetByEmailAsync(string email);
     Task<List<User>> GetAllAsync();
     Task AddAsync(User user);
+    Task DeleteAsync(User user);
 }
 
 public interface ICategoryRepository
@@ -38,6 +39,8 @@ public interface IOrderRepository
     Task<Order?> GetDetailAsync(Guid id);
     Task<List<Order>> GetByUserAsync(Guid userId);
     Task<List<Order>> GetAllDetailedAsync();
+    Task<List<Order>> GetCourierOrdersAsync(Guid courierId);
+    Task<bool> HasShippedOrdersForCourierAsync(Guid courierId);
     Task<bool> HasDeliveredOrderForProductAsync(Guid userId, Guid productId);
     Task AddAsync(Order order);
 }
@@ -46,6 +49,8 @@ public interface IReviewRepository
 {
     Task<Review?> GetUserReviewAsync(Guid userId, Guid productId);
     Task AddAsync(Review review);
+    Task<Review?> GetByIdAsync(Guid id);
+    Task DeleteAsync(Review review);
 }
 
 public interface ICouponRepository
@@ -74,6 +79,7 @@ public interface IRefreshTokenRepository
     Task DeleteAsync(string token);
     /// <summary>Kullanicinin suresi dolmus veya iptal edilmis token'larini siler.</summary>
     Task DeleteStaleAsync(Guid userId);
+    Task DeleteAllForUserAsync(Guid userId);
 }
 
 public interface IUnitOfWork
@@ -89,6 +95,6 @@ public interface IUnitOfWork
 
     Task<int> SaveChangesAsync();
     Task<(Order Order, decimal SubTotal, decimal Discount, decimal Total)> CheckoutAsync(
-        Guid userId, CreateOrderDto dto, string address);
+        Guid userId, CreateOrderDto dto, string address, string shippingName, string shippingPhone);
     Task CancelAndRestockAsync(Order order);
 }

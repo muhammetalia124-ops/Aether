@@ -18,6 +18,7 @@ public interface IAuthService
 {
     Task<AuthResponseDto> RegisterAsync(RegisterDto dto);
     Task<AuthResponseDto> LoginAsync(LoginDto dto);
+    Task<AuthResponseDto> CourierLoginAsync(LoginDto dto);
     Task<AuthResponseDto> RefreshAsync(string refreshToken);
     Task LogoutAsync(string refreshToken);
 }
@@ -49,6 +50,8 @@ public interface IProductService
 public interface IReviewService
 {
     Task CreateAsync(Guid userId, Guid productId, CreateReviewDto dto);
+    Task UpdateAsync(Guid userId, Guid reviewId, UpdateReviewDto dto);
+    Task DeleteAsync(Guid userId, Guid reviewId, bool isAdmin);
 }
 
 public interface IBannerService
@@ -77,12 +80,23 @@ public interface ICartService
 public interface IOrderService
 {
     Task<List<OrderDto>> GetMyOrdersAsync(Guid userId);
-    Task<OrderDto> GetByIdAsync(Guid orderId, Guid userId, bool isAdmin);
-    Task<List<OrderDto>> GetAllAsync(string? status);
+    Task<object> GetByIdAsync(Guid orderId, Guid userId, bool isAdmin);
+    Task<List<AdminOrderDto>> GetAllAsync(string? status);
     Task<OrderDto> CheckoutAsync(Guid userId, CreateOrderDto dto);
     Task<OrderDto> UpdateStatusAsync(Guid orderId, UpdateOrderStatusDto dto);
+    Task<OrderDto> ShipAsync(Guid orderId, ShipOrderDto dto);
     Task CancelAsync(Guid orderId, Guid userId);
     Task RequestReturnAsync(Guid orderId, Guid userId);
+}
+
+public interface ICourierService
+{
+    Task<List<CourierDto>> GetAllAsync();
+    Task<CourierDto> CreateAsync(SaveCourierDto dto);
+    Task<CourierDto> UpdateAsync(Guid id, SaveCourierDto dto);
+    Task DeleteAsync(Guid id);
+    Task<List<CourierOrderDto>> GetOrdersAsync(Guid courierId);
+    Task DeliverAsync(Guid courierId, Guid orderId);
 }
 
 public interface IAdminService
