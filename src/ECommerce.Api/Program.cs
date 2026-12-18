@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
 
 DotEnv.Load();
 
@@ -57,6 +59,20 @@ builder.Services.AddCors(options =>
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                if (context.Principal?.IsInRole("courier") == true)
+                {
+                    var claim = context.Principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                    if (!Guid.TryParse(claim, out var courierId)) { context.Fail("Geçersiz kurye oturumu."); return; }
+                    var db = context.HttpContext.RequestServices.GetRequiredService<ECommerceDbContext>();
+                    var active = await db.Users.AsNoTracking().AnyAsync(u => u.Id == courierId && u.Role == "courier" && u.IsActive);
+                    if (!active) context.Fail("Kurye hesabı aktif değil.");
+                }
+            }
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -73,6 +89,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("AdminOnly", policy => policy.RequireRole("admin"));
+    options.AddPolicy("CourierOnly", policy => policy.RequireRole("courier"));
+    options.AddPolicy("NotCourier", policy => policy.RequireRole("customer", "admin"));
 });
 
 builder.Services.AddApiRateLimiting();
