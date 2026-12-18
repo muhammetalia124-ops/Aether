@@ -201,21 +201,55 @@ function logout() {
   toast('Çıkış yapıldı.', 'info');
 }
 
+function toggleMobileMenu() {
+  const menu = document.getElementById('mobile-menu');
+  const toggle = document.getElementById('mobile-menu-toggle');
+  if (!menu) return;
+  menu.classList.toggle('hidden');
+  toggle?.setAttribute('aria-expanded', String(!menu.classList.contains('hidden')));
+}
+
+function closeMobileMenu() {
+  const menu = document.getElementById('mobile-menu');
+  const toggle = document.getElementById('mobile-menu-toggle');
+  menu?.classList.add('hidden');
+  toggle?.setAttribute('aria-expanded', 'false');
+}
+
+function renderMobileMenu(user) {
+  const menu = document.getElementById('mobile-menu');
+  if (!menu) return;
+  const item = (label, action, extra = '') => `<button onclick="closeMobileMenu();${action}" class="w-full text-left px-3 py-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 ${extra}">${label}</button>`;
+  const divider = '<div class="my-1 border-t border-slate-100"></div>';
+  if (user?.role === 'courier') {
+    menu.innerHTML = item('Kurye Paneli', "navigate('courier')") + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
+  } else if (user && API.isAdmin()) {
+    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Admin Paneli', "navigate('admin')", 'text-amber-700') + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
+  } else if (user) {
+    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()') + item('Siparişlerim', "navigate('orders')") + item('Profil', "navigate('profile')") + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
+  } else {
+    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()') + divider + item('Müşteri Girişi', "openAuth('login')") + item('Kurye Girişi', "navigate('courier')", 'text-emerald-700') + item('Admin Girişi', "openAuth('login')", 'text-amber-700');
+  }
+}
+
 function renderAuthArea() {
   const area = document.getElementById('auth-area');
   const user = API.getUser();
   document.getElementById('btn-admin').classList.toggle('hidden', !(user && API.isAdmin()));
   const courierMode = user?.role === 'courier';
   const courierButton = document.getElementById('btn-courier');
-  if (courierButton) { courierButton.classList.remove('hidden'); courierButton.textContent = courierMode ? 'Teslimatlarım' : 'Kurye Girişi'; }
-  if (courierMode) document.getElementById('mobile-menu')?.classList.add('hidden');
-  const ordersButton = document.getElementById('btn-orders'); if (ordersButton) ordersButton.style.display = courierMode ? 'none' : '';
-  const cartButton = document.querySelector('button[onclick="openCart()"]'); if (cartButton) cartButton.style.display = courierMode ? 'none' : '';
+  if (courierButton) {
+    courierButton.classList.toggle('hidden', !courierMode && !!user);
+    courierButton.textContent = courierMode ? 'Teslimatlarım' : 'Kurye Girişi';
+    courierButton.onclick = () => courierMode ? navigate('courier') : navigate('courier');
+  }
+  if (courierMode) closeMobileMenu();
+  const ordersButton = document.getElementById('btn-orders'); if (ordersButton) ordersButton.style.display = (courierMode || (user && API.isAdmin())) ? 'none' : '';
+  const cartButton = document.querySelector('#desktop-header-actions button[onclick="openCart()"]'); if (cartButton) cartButton.style.display = (courierMode || (user && API.isAdmin())) ? 'none' : '';
   const homeButton = document.querySelector('header button[onclick="resetToShowcase()"]'); if (homeButton) homeButton.style.display = courierMode ? 'none' : '';
   const desktopSearch = document.getElementById('desktop-search-wrap'); if (desktopSearch) desktopSearch.style.display = courierMode ? 'none' : '';
   const mobileSearch = document.getElementById('mobile-search-wrap'); if (mobileSearch) mobileSearch.style.display = courierMode ? 'none' : '';
-  const mobileAdmin = document.getElementById('mobile-admin-link'); if (mobileAdmin) mobileAdmin.classList.toggle('hidden', !(user && API.isAdmin()));
-  const mobileAuth = document.getElementById('mobile-auth-link'); if (mobileAuth) { mobileAuth.textContent = user ? 'Çıkış Yap' : 'Giriş Yap'; mobileAuth.onclick = () => { document.getElementById('mobile-menu').classList.add('hidden'); user ? logout() : openAuth('login'); }; }
+  renderMobileMenu(user);
   if (user && user.role === 'courier') {
     area.innerHTML = `<button onclick="navigate('courier')" class="px-3 py-2 text-sm font-semibold text-emerald-700">Teslimatlarım</button>`;
   } else if (user) {
