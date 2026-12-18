@@ -201,58 +201,21 @@ function logout() {
   toast('Çıkış yapıldı.', 'info');
 }
 
-function toggleMobileMenu() {
-  const menu = document.getElementById('mobile-menu');
-  const toggle = document.getElementById('mobile-menu-toggle');
-  if (!menu) return;
-  menu.classList.toggle('hidden');
-  toggle?.setAttribute('aria-expanded', String(!menu.classList.contains('hidden')));
-}
-
-function closeMobileMenu() {
-  const menu = document.getElementById('mobile-menu');
-  const toggle = document.getElementById('mobile-menu-toggle');
-  menu?.classList.add('hidden');
-  toggle?.setAttribute('aria-expanded', 'false');
-}
-
-function renderMobileMenu(user) {
-  const menu = document.getElementById('mobile-menu');
-  if (!menu) return;
-  const item = (label, action, extra = '') => `<button onclick="closeMobileMenu();${action}" class="w-full text-left px-3 py-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 ${extra}">${label}</button>`;
-  const divider = '<div class="my-1 border-t border-slate-100"></div>';
-  if (user?.role === 'courier') {
-    menu.innerHTML = item('Kurye Paneli', "navigate('courier')") + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
-  } else if (user && API.isAdmin()) {
-    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()') + item('Siparişlerim', "navigate('orders')") + item('Profil', "navigate('profile')") + item('Admin Paneli', "navigate('admin')", 'text-amber-700') + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
-  } else if (user) {
-    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()') + item('Siparişlerim', "navigate('orders')") + item('Profil', "navigate('profile')") + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
-  } else {
-    // Ziyaretçiler yalnızca ortak müşteri girişini kullanır; rol seçimi yapılmaz.
-    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()');
-  }
-}
-
 function renderAuthArea() {
   const area = document.getElementById('auth-area');
   const user = API.getUser();
-  const mobileLoginButton = document.getElementById('mobile-login-button');
-  if (mobileLoginButton) mobileLoginButton.classList.toggle('hidden', !!user);
   document.getElementById('btn-admin').classList.toggle('hidden', !(user && API.isAdmin()));
   const courierMode = user?.role === 'courier';
   const courierButton = document.getElementById('btn-courier');
-  if (courierButton) {
-    courierButton.classList.toggle('hidden', !courierMode && !!user);
-    courierButton.textContent = courierMode ? 'Teslimatlarım' : 'Kurye Girişi';
-    courierButton.onclick = () => courierMode ? navigate('courier') : navigate('courier');
-  }
-  if (courierMode) closeMobileMenu();
+  if (courierButton) { courierButton.classList.remove('hidden'); courierButton.textContent = courierMode ? 'Teslimatlarım' : 'Kurye Girişi'; }
+  if (courierMode) document.getElementById('mobile-menu')?.classList.add('hidden');
   const ordersButton = document.getElementById('btn-orders'); if (ordersButton) ordersButton.style.display = courierMode ? 'none' : '';
-  const cartButton = document.querySelector('#desktop-header-actions button[onclick="openCart()"]'); if (cartButton) cartButton.style.display = courierMode ? 'none' : '';
+  const cartButton = document.querySelector('button[onclick="openCart()"]'); if (cartButton) cartButton.style.display = courierMode ? 'none' : '';
   const homeButton = document.querySelector('header button[onclick="resetToShowcase()"]'); if (homeButton) homeButton.style.display = courierMode ? 'none' : '';
   const desktopSearch = document.getElementById('desktop-search-wrap'); if (desktopSearch) desktopSearch.style.display = courierMode ? 'none' : '';
   const mobileSearch = document.getElementById('mobile-search-wrap'); if (mobileSearch) mobileSearch.style.display = courierMode ? 'none' : '';
-  renderMobileMenu(user);
+  const mobileAdmin = document.getElementById('mobile-admin-link'); if (mobileAdmin) mobileAdmin.classList.toggle('hidden', !(user && API.isAdmin()));
+  const mobileAuth = document.getElementById('mobile-auth-link'); if (mobileAuth) { mobileAuth.textContent = user ? 'Çıkış Yap' : 'Giriş Yap'; mobileAuth.onclick = () => { document.getElementById('mobile-menu').classList.add('hidden'); user ? logout() : openAuth('login'); }; }
   if (user && user.role === 'courier') {
     area.innerHTML = `<button onclick="navigate('courier')" class="px-3 py-2 text-sm font-semibold text-emerald-700">Teslimatlarım</button>`;
   } else if (user) {
@@ -1101,12 +1064,13 @@ async function loadAdminTab() {
 
 // ----- admin: products -----
 async function adminProducts(el) {
-  const [result, cats] = await Promise.all([API.get('/products?page=1&pageSize=100'), API.get('/categories')]);
+  const [result, cats] = await Promise.all([API.get('/products?featured=true&page=1&pageSize=100'), API.get('/categories')]);
   window.__adminCats = cats;
   el.innerHTML = `
     <div class="flex justify-end mb-4">
       <button onclick="openProductForm()" class="h-10 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition">+ Yeni Ürün</button>
     </div>
+    <div class="text-xs text-slate-500 mb-2">Satıştan kaldırılan ancak sipariş geçmişinde bulunan ürünler PASİF olarak listelenir; sipariş geçmişi korunur.</div>
     <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
       <table class="w-full text-sm">
         <thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
@@ -1281,7 +1245,7 @@ async function deleteProduct(id) {
   if (!confirm('Bu ürünü silmek istediğinize emin misiniz?')) return;
   try {
     await API.del(`/products/${id}`);
-    toast('Ürün silindi.');
+    toast('Ürün satıştan kaldırıldı. Geçmiş sipariş kayıtları korundu.');
     loadAdminTab();
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -1610,7 +1574,7 @@ async function adminCategories(el) {
   el.innerHTML = `
     <div class="grid md:grid-cols-2 gap-6">
       <div class="bg-white rounded-2xl border border-slate-200 p-5">
-        <h3 class="font-bold text-slate-900 mb-4">Kategoriler</h3>
+        <h3 class="font-bold text-slate-900 mb-1">Kategoriler</h3><p class="text-xs text-slate-500 mb-4">Ürün sayısı satışta olan ürünleri gösterir. Sipariş geçmişindeki pasif ürünler silinmez, Arşiv kategorisine taşınır.</p>
         <div class="space-y-2">
           ${cats.map(c => `<div class="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3">
             <div class="flex items-center gap-3 min-w-0">${c.imageUrl ? `<img src="${esc(c.imageUrl)}" class="w-10 h-10 rounded-lg object-cover" />` : ''}<span class="font-semibold text-slate-800">${esc(c.name)} <span class="text-xs text-slate-400 font-normal">(${c.productCount} ürün)</span></span></div>
