@@ -85,6 +85,7 @@ public interface IOrderService
     Task<OrderDto> CheckoutAsync(Guid userId, CreateOrderDto dto);
     Task<OrderDto> UpdateStatusAsync(Guid orderId, UpdateOrderStatusDto dto);
     Task<OrderDto> ShipAsync(Guid orderId, ShipOrderDto dto);
+    Task DeleteCancelledAsync(Guid orderId);
     Task CancelAsync(Guid orderId, Guid userId);
     Task RequestReturnAsync(Guid orderId, Guid userId);
 }

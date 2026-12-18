@@ -43,6 +43,7 @@ public interface IOrderRepository
     Task<bool> HasShippedOrdersForCourierAsync(Guid courierId);
     Task<bool> HasDeliveredOrderForProductAsync(Guid userId, Guid productId);
     Task AddAsync(Order order);
+    Task DeleteAsync(Order order);
 }
 
 public interface IReviewRepository
