@@ -66,7 +66,7 @@ public interface ICouponService
     Task<CouponDto> CreateAsync(SaveCouponDto dto);
     Task UpdateAsync(Guid id, SaveCouponDto dto);
     Task DeleteAsync(Guid id);
-    Task<CouponPreviewDto> ValidateAsync(string code, decimal cartTotal);
+    Task<CouponPreviewDto> ValidateAsync(string? code, decimal cartTotal, List<CouponItemRequestDto>? items = null);
 }
 
 public interface ICartService

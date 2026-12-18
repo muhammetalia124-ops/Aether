@@ -26,6 +26,7 @@ public interface IProductRepository
     Task<Product?> GetByIdWithImagesAsync(Guid id);
     Task<Product?> GetDetailAsync(Guid id);
     Task<List<Product>> GetAllAsync();
+    Task<List<Product>> GetByIdsAsync(List<Guid> ids);
     Task<(List<Product> Items, int Total)> GetPagedAsync(ProductQueryDto query);
     Task AddAsync(Product product);
     Task DeleteAsync(Product product);
