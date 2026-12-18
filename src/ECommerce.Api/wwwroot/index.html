@@ -50,7 +50,7 @@
           <span class="font-extrabold text-xl tracking-tight text-slate-900">Modern<span class="text-brand-600">Mağaza</span></span>
         </a>
 
-        <div class="hidden md:flex flex-1 max-w-xl mx-4">
+        <div id="desktop-search-wrap" class="hidden md:flex flex-1 max-w-xl mx-4">
           <div class="relative w-full">
             <input id="search-input" type="text" placeholder="Ürün ara..."
               class="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm transition" />
@@ -67,6 +67,7 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg>
             Siparişlerim
           </button>
+          <button id="btn-courier" onclick="navigate('courier')" class="hidden items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition">Kurye</button>
           <button id="btn-admin" onclick="navigate('admin')" class="hidden items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
             Admin
@@ -86,7 +87,7 @@
         <button id="mobile-admin-link" onclick="document.getElementById('mobile-menu').classList.add('hidden');navigate('admin')" class="hidden w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100">Admin</button>
         <button id="mobile-auth-link" onclick="document.getElementById('mobile-menu').classList.add('hidden');openAuth('login')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100">Giriş Yap</button>
       </nav>
-      <div class="md:hidden pb-3">
+      <div id="mobile-search-wrap" class="md:hidden pb-3">
         <div class="relative">
           <input id="search-input-mobile" type="text" placeholder="Ürün ara..."
             class="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-300 bg-slate-50 outline-none text-sm focus:ring-2 focus:ring-brand-500" />
