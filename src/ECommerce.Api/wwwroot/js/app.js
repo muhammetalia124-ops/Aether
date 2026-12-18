@@ -224,17 +224,20 @@ function renderMobileMenu(user) {
   if (user?.role === 'courier') {
     menu.innerHTML = item('Kurye Paneli', "navigate('courier')") + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
   } else if (user && API.isAdmin()) {
-    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Admin Paneli', "navigate('admin')", 'text-amber-700') + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
+    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()') + item('Siparişlerim', "navigate('orders')") + item('Profil', "navigate('profile')") + item('Admin Paneli', "navigate('admin')", 'text-amber-700') + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
   } else if (user) {
     menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()') + item('Siparişlerim', "navigate('orders')") + item('Profil', "navigate('profile')") + divider + item('Çıkış Yap', 'logout()', 'text-red-600');
   } else {
-    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()') + divider + item('Müşteri Girişi', "openAuth('login')") + item('Kurye Girişi', "navigate('courier')", 'text-emerald-700') + item('Admin Girişi', "openAuth('login')", 'text-amber-700');
+    // Ziyaretçiler yalnızca ortak müşteri girişini kullanır; rol seçimi yapılmaz.
+    menu.innerHTML = item('Vitrin', 'resetToShowcase()') + item('Sepet', 'openCart()');
   }
 }
 
 function renderAuthArea() {
   const area = document.getElementById('auth-area');
   const user = API.getUser();
+  const mobileLoginButton = document.getElementById('mobile-login-button');
+  if (mobileLoginButton) mobileLoginButton.classList.toggle('hidden', !!user);
   document.getElementById('btn-admin').classList.toggle('hidden', !(user && API.isAdmin()));
   const courierMode = user?.role === 'courier';
   const courierButton = document.getElementById('btn-courier');
@@ -244,8 +247,8 @@ function renderAuthArea() {
     courierButton.onclick = () => courierMode ? navigate('courier') : navigate('courier');
   }
   if (courierMode) closeMobileMenu();
-  const ordersButton = document.getElementById('btn-orders'); if (ordersButton) ordersButton.style.display = (courierMode || (user && API.isAdmin())) ? 'none' : '';
-  const cartButton = document.querySelector('#desktop-header-actions button[onclick="openCart()"]'); if (cartButton) cartButton.style.display = (courierMode || (user && API.isAdmin())) ? 'none' : '';
+  const ordersButton = document.getElementById('btn-orders'); if (ordersButton) ordersButton.style.display = courierMode ? 'none' : '';
+  const cartButton = document.querySelector('#desktop-header-actions button[onclick="openCart()"]'); if (cartButton) cartButton.style.display = courierMode ? 'none' : '';
   const homeButton = document.querySelector('header button[onclick="resetToShowcase()"]'); if (homeButton) homeButton.style.display = courierMode ? 'none' : '';
   const desktopSearch = document.getElementById('desktop-search-wrap'); if (desktopSearch) desktopSearch.style.display = courierMode ? 'none' : '';
   const mobileSearch = document.getElementById('mobile-search-wrap'); if (mobileSearch) mobileSearch.style.display = courierMode ? 'none' : '';
