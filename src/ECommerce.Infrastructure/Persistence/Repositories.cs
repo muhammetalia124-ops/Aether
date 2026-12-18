@@ -152,6 +152,7 @@ public class OrderRepository : IOrderRepository
         .Where(o => o.CourierId == courierId && o.Status == OrderStatus.Shipped).OrderBy(o => o.CreatedAt).ToListAsync();
     public Task<bool> HasShippedOrdersForCourierAsync(Guid courierId) => _context.Orders.AnyAsync(o => o.CourierId == courierId && o.Status == OrderStatus.Shipped);
     public Task AddAsync(Order order) => _context.Orders.AddAsync(order).AsTask();
+    public Task DeleteAsync(Order order) { _context.Orders.Remove(order); return Task.CompletedTask; }
 }
 
 public class ReviewRepository : IReviewRepository
