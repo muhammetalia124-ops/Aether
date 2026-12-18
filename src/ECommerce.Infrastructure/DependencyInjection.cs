@@ -3,9 +3,11 @@ using ECommerce.Application.Services;
 using ECommerce.Infrastructure.Auth;
 using ECommerce.Infrastructure.Persistence;
 using ECommerce.Infrastructure.Persistence.Repositories;
+using ECommerce.Infrastructure.Payments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ECommerce.Infrastructure;
 
@@ -26,6 +28,20 @@ public static class DependencyInjection
         services.AddScoped<IBannerRepository, BannerRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        var paymentProvider = configuration["PAYMENT_PROVIDER"]?.Trim().ToLowerInvariant();
+        var liveKeysPresent = !string.IsNullOrWhiteSpace(configuration["PAYMENT_API_KEY"]) &&
+                              !string.IsNullOrWhiteSpace(configuration["PAYMENT_SECRET_KEY"]);
+        if ((paymentProvider is "iyzico" or "stripe") && liveKeysPresent)
+            services.AddScoped<IPaymentService, LivePaymentService>();
+        else
+            services.AddScoped<IPaymentService>(sp =>
+            {
+                if (!string.IsNullOrWhiteSpace(paymentProvider) && paymentProvider != "test")
+                    sp.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>()
+                        .CreateLogger("PaymentConfiguration")
+                        .LogWarning("Ödeme sağlayıcısı veya anahtarları eksik. Test ödeme modu kullanılacak.");
+                return new TestPaymentService();
+            });
 
         services.AddSingleton<IJwtService, JwtService>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
